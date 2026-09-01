@@ -1,5 +1,4 @@
-# This is a boilerplate parameters config generated for pipeline 'load_google_scholar'
-# using Kedro 1.1.1.
+# Parameters reserved for the `googlescholar_profile_load` pipeline.
 #
 # Documentation for this file format can be found in "Parameters"
 # Link: https://docs.kedro.org/en/1.1.1/configuration/parameters.html

@@ -114,13 +114,6 @@
     kedro-viz:
       layer: raw
 
-"raw/google_scholar/html":
-  type: partitions.PartitionedDataset
-  path: data/01_raw/google-scholar/html
-  filename_suffix: ".html"
-  dataset:
-    type: text.TextDataset
-
 "raw/{source}/{entity}/csv/{filename}":
   type: pandas.CSVDataset
   filepath: data/01_raw/{source}/{entity}/csv/{filename}.csv

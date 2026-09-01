@@ -22,16 +22,34 @@ Layer-wise, the typical flow is: extraction/landing (raw/`ldg_`) → integration
 - Force `prod` for a single run: `kedro run --params oai_load_options.env=prod`
 
 ## Available pipelines
-Pipeline names match the modules in `src/kedro_cic/pipelines/`:
-- OAI-PMH: `oai_extract`, `oai_load`
-- OpenAIRE: `openaire_extract`, `openaire_load`
-- OpenAlex: `openalex_extract`, `openalex_load`
-- DSpace DB: `dspacedb`
+
+Los desarrollos nuevos siguen la convención:
+
+```text
+<fuente>_<entidad>_<acción>
+```
+
+La fuente se escribe como una unidad, sin puntos ni guiones bajos internos. Por
+ejemplo, `voc.sedici` se representa como `vocsedici` y `scholar.google` como
+`googlescholar`. La entidad puede omitirse cuando el pipeline procesa la fuente
+completa; la acción suele ser `extract` o `load`.
+
+El directorio `src/kedro_cic/pipelines/` permite reconocer las implementaciones
+con un `ls`. Los nombres ejecutables se definen en
+`src/kedro_cic/pipeline_registry.py` y pueden consultarse con:
+
+```bash
+kedro registry list
+```
+
+Los pipelines históricos que usan `<acción>_<fuente>` se mantienen por
+compatibilidad con la tesis y con ejecuciones existentes. No se deben borrar ni
+renombrar sin revisar primero sus referencias y consumidores.
 
 Examples:
 - Harvest OAI-PMH: `kedro run --pipeline oai_extract`
-- Download/ingest OpenAlex: `kedro run --pipeline openalex_extract`
-- Load OpenAIRE: `kedro run --pipeline openaire_load`
+- Load a Google Scholar profile: `kedro run --pipeline googlescholar_profile_load`
+- Load UNLP profiles found in manually downloaded search results: `kedro run --pipeline googlescholar_profile_search_load`
 
 ## Visualization (Kedro-Viz)
 - Start Kedro-Viz: `kedro viz`
@@ -73,6 +91,11 @@ kedro run --pipeline oai_extract
 El modo `dev` limita la extracción a `dev_page_limit` páginas por ventana y la
 recuperación individual a `dev_identifier_limit` identificadores. La carga se
 realiza después, mediante `oai_load`, cuando el snapshot fue validado.
+
+## Perfiles de Google Scholar
+
+La carga de perfiles descargados manualmente y sus publicaciones se documenta
+en [docs/googlescholar-profile.md](docs/googlescholar-profile.md).
 
 ## Notebooks
 - Start an interactive environment: `kedro jupyter lab` (or `kedro jupyter notebook`).

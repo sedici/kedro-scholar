@@ -1,5 +1,5 @@
 """
-This is a boilerplate pipeline 'load_google_scholar'
+Pipeline for loading Google Scholar profile search results.
 generated using Kedro 1.1.1
 """
 

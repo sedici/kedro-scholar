@@ -5,7 +5,7 @@ from urllib.parse import parse_qs, urlparse
 import pandas as pd
 from bs4 import BeautifulSoup
 
-def load_google_scholar_author(html_partitions: dict) -> pd.DataFrame:
+def load_googlescholar_profile_search_result(html_partitions: dict) -> pd.DataFrame:
 
     def parse_user_id(profile_url: str | None) -> str | None:
         if not profile_url:
@@ -40,8 +40,8 @@ def load_google_scholar_author(html_partitions: dict) -> pd.DataFrame:
 
             rows.append({
                 'source_file': source_file,
-                'source_system': 'google_scholar',
-                'entity_type': 'author',
+                'source_system': 'googlescholar',
+                'entity_type': 'profile_search_result',
                 'name': name_node.get_text(' ', strip=True) if name_node else None,
                 'profile_url': profile_url,
                 'user': parse_user_id(profile_url),

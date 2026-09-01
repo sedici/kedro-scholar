@@ -19,17 +19,22 @@ from kedro_cic.pipelines.extract_vocsedici import (
 from kedro_cic.pipelines.load_dspacedb5 import (
     create_pipeline as create_load_dspacedb5,
 )
+from kedro_cic.pipelines.googlescholar_profile_search_load import (
+    create_pipeline as create_googlescholar_profile_search_load,
+)
+from kedro_cic.pipelines.googlescholar_profile_load import (
+    create_pipeline as create_googlescholar_profile_load,
+)
 from kedro_cic.pipelines.load_openaire import create_pipeline as create_load_openaire
 from kedro_cic.pipelines.load_openalex import create_pipeline as create_load_openalex
 from kedro_cic.pipelines.load_vocsedici import (
     create_pipeline as create_load_vocsedici,
 )
-from kedro_cic.pipelines.load_google_scholar import (
-    create_pipeline as create_load_google_scholar,
-)
 from kedro_cic.pipelines.oai_extract import create_pipeline as create_oai_extract
 from kedro_cic.pipelines.oai_load import create_pipeline as create_oai_load
-from kedro_cic.pipelines.vocsedici_extract import create_pipeline as create_vocsedici_extract
+from kedro_cic.pipelines.vocsedici_extract import (
+    create_pipeline as create_vocsedici_extract,
+)
 from kedro_cic.pipelines.vocsedici_load import create_pipeline as create_vocsedici_load
 
 
@@ -46,12 +51,13 @@ def register_pipelines() -> Dict[str, Pipeline]:
         "extract_openalex": create_extract_openalex(),
         "extract_vocsedici": create_extract_vocsedici(),
         "load_dspacedb5": create_load_dspacedb5(),
-        "load_google_scholar": create_load_google_scholar(),
+        "googlescholar_profile_search_load": create_googlescholar_profile_search_load(),
         "load_openaire": create_load_openaire(),
         "load_openalex": create_load_openalex(),
         "load_vocsedici": create_load_vocsedici(),
         "oai_extract": create_oai_extract(),
         "oai_load": create_oai_load(),
+        "googlescholar_profile_load": create_googlescholar_profile_load(),
         "vocsedici_extract": create_vocsedici_extract(),
         "vocsedici_load": create_vocsedici_load(),
     }
