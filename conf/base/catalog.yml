@@ -129,6 +129,17 @@
   type: pandas.ParquetDataset
   filepath: data/01_raw/{source}/{entity}/parquet/{filename}.parquet
 
+"raw/openalex/work/yearly":
+  type: partitions.PartitionedDataset
+  path: data/01_raw/openalex/work/yearly
+  filename_suffix: ".parquet"
+  dataset:
+    type: pandas.ParquetDataset
+
+"raw/openalex/work/yearly_dev":
+  type: pandas.ParquetDataset
+  filepath: data/01_raw/openalex/work/yearly_dev.parquet
+
 "memory/openalex/work":
   type: MemoryDataset
 

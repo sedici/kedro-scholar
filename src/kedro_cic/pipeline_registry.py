@@ -16,14 +16,14 @@ from kedro_cic.pipelines.extract_openalex import (
 from kedro_cic.pipelines.extract_vocsedici import (
     create_pipeline as create_extract_vocsedici,
 )
-from kedro_cic.pipelines.load_dspacedb5 import (
-    create_pipeline as create_load_dspacedb5,
+from kedro_cic.pipelines.googlescholar_profile_load import (
+    create_pipeline as create_googlescholar_profile_load,
 )
 from kedro_cic.pipelines.googlescholar_profile_search_load import (
     create_pipeline as create_googlescholar_profile_search_load,
 )
-from kedro_cic.pipelines.googlescholar_profile_load import (
-    create_pipeline as create_googlescholar_profile_load,
+from kedro_cic.pipelines.load_dspacedb5 import (
+    create_pipeline as create_load_dspacedb5,
 )
 from kedro_cic.pipelines.load_openaire import create_pipeline as create_load_openaire
 from kedro_cic.pipelines.load_openalex import create_pipeline as create_load_openalex
@@ -32,6 +32,9 @@ from kedro_cic.pipelines.load_vocsedici import (
 )
 from kedro_cic.pipelines.oai_extract import create_pipeline as create_oai_extract
 from kedro_cic.pipelines.oai_load import create_pipeline as create_oai_load
+from kedro_cic.pipelines.openalex_extract import (
+    create_pipeline as create_openalex_extract,
+)
 from kedro_cic.pipelines.vocsedici_extract import (
     create_pipeline as create_vocsedici_extract,
 )
@@ -48,7 +51,7 @@ def register_pipelines() -> Dict[str, Pipeline]:
         "dspacedb": create_dspacedb(),
         "extract_dspacedb5": create_extract_dspacedb5(),
         "extract_openaire": create_extract_openaire(),
-        "extract_openalex": create_extract_openalex(),
+        "openalex_extract": create_openalex_extract(),
         "extract_vocsedici": create_extract_vocsedici(),
         "load_dspacedb5": create_load_dspacedb5(),
         "googlescholar_profile_search_load": create_googlescholar_profile_search_load(),
@@ -62,4 +65,8 @@ def register_pipelines() -> Dict[str, Pipeline]:
         "vocsedici_load": create_vocsedici_load(),
     }
     pipelines["__default__"] = sum(pipelines.values())
+    # Temporary aliases for notebooks and operational commands written with
+    # the previous action-source naming convention. They are intentionally
+    # excluded from __default__ to avoid duplicate execution.
+    pipelines["extract_openalex"] = create_extract_openalex()
     return pipelines
