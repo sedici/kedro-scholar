@@ -1,0 +1,7 @@
+webometrics_extract_options:
+  ranking_path: latin-america
+  env: dev
+  max_pages: 2
+  page_delay_seconds: 1
+  timeout_seconds: 30
+  base_url: "https://www.webometrics.org"
