@@ -7,8 +7,8 @@ from kedro_cic.pipelines.dspacedb import create_pipeline as create_dspacedb
 from kedro_cic.pipelines.extract_dspacedb5 import (
     create_pipeline as create_extract_dspacedb5,
 )
-from kedro_cic.pipelines.extract_openaire import (
-    create_pipeline as create_extract_openaire,
+from kedro_cic.pipelines.openaire_extract import (
+    create_pipeline as create_openaire_extract,
 )
 from kedro_cic.pipelines.extract_openalex import (
     create_pipeline as create_extract_openalex,
@@ -25,7 +25,7 @@ from kedro_cic.pipelines.googlescholar_profile_search_load import (
 from kedro_cic.pipelines.load_dspacedb5 import (
     create_pipeline as create_load_dspacedb5,
 )
-from kedro_cic.pipelines.load_openaire import create_pipeline as create_load_openaire
+from kedro_cic.pipelines.openaire_load import create_pipeline as create_openaire_load
 from kedro_cic.pipelines.load_openalex import create_pipeline as create_load_openalex
 from kedro_cic.pipelines.load_vocsedici import (
     create_pipeline as create_load_vocsedici,
@@ -53,12 +53,12 @@ def register_pipelines() -> Dict[str, Pipeline]:
     pipelines = {
         "dspacedb": create_dspacedb(),
         "extract_dspacedb5": create_extract_dspacedb5(),
-        "extract_openaire": create_extract_openaire(),
+        "openaire_extract": create_openaire_extract(),
         "openalex_extract": create_openalex_extract(),
         "extract_vocsedici": create_extract_vocsedici(),
         "load_dspacedb5": create_load_dspacedb5(),
         "googlescholar_profile_search_load": create_googlescholar_profile_search_load(),
-        "load_openaire": create_load_openaire(),
+        "openaire_load": create_openaire_load(),
         "load_openalex": create_load_openalex(),
         "load_vocsedici": create_load_vocsedici(),
         "oai_extract": create_oai_extract(),

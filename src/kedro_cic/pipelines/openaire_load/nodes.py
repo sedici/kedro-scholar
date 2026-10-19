@@ -17,7 +17,7 @@ def _add_openaire_loaded_metadata(df: pd.DataFrame, load_datetime=None) -> pd.Da
     df["_load_datetime"] = load_datetime
     return df
 
-def load_openaire_researchproduct(df: pd.DataFrame)-> pd.DataFrame:
+def openaire_load_researchproduct(df: pd.DataFrame)-> pd.DataFrame:
     df = _add_openaire_extracted_metadata(df)
 
     expected_columns = [
@@ -115,7 +115,7 @@ def load_openaire_researchproduct(df: pd.DataFrame)-> pd.DataFrame:
 
     return df_researchproduct
 
-def load_openaire_researchproduct_authors(df: pd.DataFrame)-> pd.DataFrame:
+def openaire_load_researchproduct_authors(df: pd.DataFrame)-> pd.DataFrame:
     df = _add_openaire_extracted_metadata(df)
 
     df_research_author = df[['id', 'authors', *_EXTRACTED_META_COLS]].explode('authors').reset_index(drop=True)
@@ -131,7 +131,7 @@ def load_openaire_researchproduct_authors(df: pd.DataFrame)-> pd.DataFrame:
 
     return df_research_author
 
-def load_openaire_researchproduct_collectedfrom(df: pd.DataFrame)-> pd.DataFrame:
+def openaire_load_researchproduct_collectedfrom(df: pd.DataFrame)-> pd.DataFrame:
     df = _add_openaire_extracted_metadata(df)
 
     df_research_collectedfrom = df[['id', 'collectedFrom', *_EXTRACTED_META_COLS]].explode('collectedFrom').reset_index(drop=True)
@@ -152,7 +152,7 @@ def load_openaire_researchproduct_collectedfrom(df: pd.DataFrame)-> pd.DataFrame
 
     return df_research_collectedfrom
 
-def load_openaire_researchproduct_contributors(df: pd.DataFrame)-> pd.DataFrame:
+def openaire_load_researchproduct_contributors(df: pd.DataFrame)-> pd.DataFrame:
     df = _add_openaire_extracted_metadata(df)
 
     df_research_contributor = df[['id', 'contributors', *_EXTRACTED_META_COLS]].explode('contributors').reset_index(drop=True)
@@ -162,7 +162,7 @@ def load_openaire_researchproduct_contributors(df: pd.DataFrame)-> pd.DataFrame:
 
     return df_research_contributor
 
-def load_openaire_researchproduct_descriptions(df: pd.DataFrame)-> pd.DataFrame:
+def openaire_load_researchproduct_descriptions(df: pd.DataFrame)-> pd.DataFrame:
     df = _add_openaire_extracted_metadata(df)
 
     df_research_description = df[['id', 'descriptions', *_EXTRACTED_META_COLS]].explode('descriptions').reset_index(drop=True)
@@ -171,7 +171,7 @@ def load_openaire_researchproduct_descriptions(df: pd.DataFrame)-> pd.DataFrame:
 
     return df_research_description
 
-def load_openaire_researchproduct_instances(df: pd.DataFrame)-> pd.DataFrame:
+def openaire_load_researchproduct_instances(df: pd.DataFrame)-> pd.DataFrame:
     df = _add_openaire_extracted_metadata(df)
 
     df_research_instances = df[['id', 'instances', *_EXTRACTED_META_COLS]].explode('instances').reset_index(drop=True)
@@ -213,7 +213,7 @@ def load_openaire_researchproduct_instances(df: pd.DataFrame)-> pd.DataFrame:
 
     return df_research_instances, df_research_alternateidentifiers
 
-def load_openaire_researchproduct_organizations(df: pd.DataFrame)-> pd.DataFrame:
+def openaire_load_researchproduct_organizations(df: pd.DataFrame)-> pd.DataFrame:
     df = _add_openaire_extracted_metadata(df)
 
     df_research_organization = df[['id', 'organizations', *_EXTRACTED_META_COLS]].explode('organizations').reset_index(drop=True)
@@ -263,7 +263,7 @@ def load_openaire_researchproduct_organizations(df: pd.DataFrame)-> pd.DataFrame
 
     return df_organizations, df_research_organization, df_organization_pid
 
-def load_openaire_researchproduct_originalid(df: pd.DataFrame)-> pd.DataFrame:
+def openaire_load_researchproduct_originalid(df: pd.DataFrame)-> pd.DataFrame:
     df = _add_openaire_extracted_metadata(df)
 
     df_research_originalids = df[['id', 'originalIds', *_EXTRACTED_META_COLS]]
@@ -274,7 +274,7 @@ def load_openaire_researchproduct_originalid(df: pd.DataFrame)-> pd.DataFrame:
 
     return df_research_originalids
 
-def load_openaire_researchproduct_pids(df: pd.DataFrame)-> pd.DataFrame:
+def openaire_load_researchproduct_pids(df: pd.DataFrame)-> pd.DataFrame:
     df = _add_openaire_extracted_metadata(df)
     
     df_research_pid = df.loc[:,['id','pids', *_EXTRACTED_META_COLS]]
@@ -292,7 +292,7 @@ def load_openaire_researchproduct_pids(df: pd.DataFrame)-> pd.DataFrame:
 
     return df_research_pid
 
-def load_openaire_researchproduct_sources(df: pd.DataFrame)-> pd.DataFrame:
+def openaire_load_researchproduct_sources(df: pd.DataFrame)-> pd.DataFrame:
     df = _add_openaire_extracted_metadata(df)
 
     df_research_sources = df.loc[:,['id','sources', *_EXTRACTED_META_COLS]]
@@ -304,7 +304,7 @@ def load_openaire_researchproduct_sources(df: pd.DataFrame)-> pd.DataFrame:
 
     return df_research_sources
 
-def load_openaire_researchproduct_subjects(df: pd.DataFrame)-> pd.DataFrame:
+def openaire_load_researchproduct_subjects(df: pd.DataFrame)-> pd.DataFrame:
     df = _add_openaire_extracted_metadata(df)
 
     df_research_subjects = df.loc[:,['id','subjects', *_EXTRACTED_META_COLS]]

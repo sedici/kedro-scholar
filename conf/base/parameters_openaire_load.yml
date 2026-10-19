@@ -1,4 +1,4 @@
-# This is a boilerplate parameters config generated for pipeline 'load_openaire'
+# This is a boilerplate parameters config generated for pipeline 'openaire_load'
 # using Kedro 1.1.1.
 #
 # Documentation for this file format can be found in "Parameters"

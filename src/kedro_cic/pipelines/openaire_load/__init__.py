@@ -1,5 +1,5 @@
 """
-This is a boilerplate pipeline 'load_openaire'
+This is a boilerplate pipeline 'openaire_load'
 generated using Kedro 1.1.1
 """
 

@@ -1,16 +1,16 @@
 from kedro.pipeline import Pipeline, node
 
 from .nodes import (
-    load_openaire_researchproduct,
-    load_openaire_researchproduct_authors,
-    load_openaire_researchproduct_collectedfrom,
-    load_openaire_researchproduct_contributors,
-    load_openaire_researchproduct_instances,
-    load_openaire_researchproduct_organizations,
-    load_openaire_researchproduct_originalid,
-    load_openaire_researchproduct_pids,
-    load_openaire_researchproduct_sources,
-    load_openaire_researchproduct_subjects,
+    openaire_load_researchproduct,
+    openaire_load_researchproduct_authors,
+    openaire_load_researchproduct_collectedfrom,
+    openaire_load_researchproduct_contributors,
+    openaire_load_researchproduct_instances,
+    openaire_load_researchproduct_organizations,
+    openaire_load_researchproduct_originalid,
+    openaire_load_researchproduct_pids,
+    openaire_load_researchproduct_sources,
+    openaire_load_researchproduct_subjects,
 )
 
 
@@ -21,32 +21,32 @@ def create_pipeline(**kwargs) -> Pipeline:
     return Pipeline(
         [
             node(
-                name="load_openaire_researchproduct",
-                func=load_openaire_researchproduct,
+                name="openaire_load_researchproduct",
+                func=openaire_load_researchproduct,
                 inputs=RAW_RESEARCHPRODUCT,
                 outputs="ldg/openaire/researchproduct",
             ),
             node(
-                name="load_openaire_researchproduct_authors",
-                func=load_openaire_researchproduct_authors,
+                name="openaire_load_researchproduct_authors",
+                func=openaire_load_researchproduct_authors,
                 inputs=RAW_RESEARCHPRODUCT,
                 outputs="ldg/openaire/map_researchproduct_author",
             ),
             node(
-                name="load_openaire_researchproduct_collectedfrom",
-                func=load_openaire_researchproduct_collectedfrom,
+                name="openaire_load_researchproduct_collectedfrom",
+                func=openaire_load_researchproduct_collectedfrom,
                 inputs=RAW_RESEARCHPRODUCT,
                 outputs="ldg/openaire/map_researchproduct_collectedfrom",
             ),
             node(
-                name="load_openaire_researchproduct_contributors",
-                func=load_openaire_researchproduct_contributors,
+                name="openaire_load_researchproduct_contributors",
+                func=openaire_load_researchproduct_contributors,
                 inputs=RAW_RESEARCHPRODUCT,
                 outputs="ldg/openaire/map_researchproduct_contributor",
             ),
             node(
-                name="load_openaire_researchproduct_instances",
-                func=load_openaire_researchproduct_instances,
+                name="openaire_load_researchproduct_instances",
+                func=openaire_load_researchproduct_instances,
                 inputs=RAW_RESEARCHPRODUCT,
                 outputs=[
                     "ldg/openaire/map_researchproduct_instance",
@@ -54,8 +54,8 @@ def create_pipeline(**kwargs) -> Pipeline:
                 ],
             ),
             node(
-                name="load_openaire_researchproduct_organizations",
-                func=load_openaire_researchproduct_organizations,
+                name="openaire_load_researchproduct_organizations",
+                func=openaire_load_researchproduct_organizations,
                 inputs=RAW_RESEARCHPRODUCT,
                 outputs=[
                     "ldg/openaire/organization",
@@ -64,29 +64,29 @@ def create_pipeline(**kwargs) -> Pipeline:
                 ],
             ),
             node(
-                name="load_openaire_researchproduct_originalid",
-                func=load_openaire_researchproduct_originalid,
+                name="openaire_load_researchproduct_originalid",
+                func=openaire_load_researchproduct_originalid,
                 inputs=RAW_RESEARCHPRODUCT,
                 outputs="ldg/openaire/map_researchproduct_originalid",
             ),
             node(
-                name="load_openaire_researchproduct_pids",
-                func=load_openaire_researchproduct_pids,
+                name="openaire_load_researchproduct_pids",
+                func=openaire_load_researchproduct_pids,
                 inputs=RAW_RESEARCHPRODUCT,
                 outputs="ldg/openaire/map_researchproduct_pid",
             ),
             node(
-                name="load_openaire_researchproduct_sources",
-                func=load_openaire_researchproduct_sources,
+                name="openaire_load_researchproduct_sources",
+                func=openaire_load_researchproduct_sources,
                 inputs=RAW_RESEARCHPRODUCT,
                 outputs="ldg/openaire/map_researchproduct_source",
             ),
             node(
-                name="load_openaire_researchproduct_subjects",
-                func=load_openaire_researchproduct_subjects,
+                name="openaire_load_researchproduct_subjects",
+                func=openaire_load_researchproduct_subjects,
                 inputs=RAW_RESEARCHPRODUCT,
                 outputs="ldg/openaire/map_researchproduct_subject",
             ),
         ],
-        tags="load_openaire",
+        tags="openaire_load",
     )

@@ -43,7 +43,7 @@ def get_with_refresh(
         headers["Authorization"] = f"Bearer {current_access_token}"
         attempts += 1
 
-def extract_openaire_researchproduct(filter_param, ror_filter_value, access_token, refresh_token, env):
+def openaire_extract_researchproduct(filter_param, ror_filter_value, access_token, refresh_token, env):
     cursor = '*'
     organizations_base_url = 'https://api.openaire.eu/graph/v1/organizations'
     research_base_url = 'https://api.openaire.eu/graph/v2/researchProducts'
