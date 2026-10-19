@@ -3,10 +3,6 @@ from typing import Dict
 
 from kedro.pipeline import Pipeline
 
-from kedro_cic.pipelines.dspacedb import create_pipeline as create_dspacedb
-from kedro_cic.pipelines.extract_dspacedb5 import (
-    create_pipeline as create_extract_dspacedb5,
-)
 from kedro_cic.pipelines.openaire_extract import (
     create_pipeline as create_openaire_extract,
 )
@@ -21,9 +17,6 @@ from kedro_cic.pipelines.googlescholar_profile_load import (
 )
 from kedro_cic.pipelines.googlescholar_profile_search_load import (
     create_pipeline as create_googlescholar_profile_search_load,
-)
-from kedro_cic.pipelines.load_dspacedb5 import (
-    create_pipeline as create_load_dspacedb5,
 )
 from kedro_cic.pipelines.openaire_load import create_pipeline as create_openaire_load
 from kedro_cic.pipelines.load_openalex import create_pipeline as create_load_openalex
@@ -57,12 +50,9 @@ def register_pipelines() -> Dict[str, Pipeline]:
         A mapping from pipeline names to ``Pipeline`` objects.
     """
     pipelines = {
-        "dspacedb": create_dspacedb(),
-        "extract_dspacedb5": create_extract_dspacedb5(),
         "openaire_extract": create_openaire_extract(),
         "openalex_extract": create_openalex_extract(),
         "extract_vocsedici": create_extract_vocsedici(),
-        "load_dspacedb5": create_load_dspacedb5(),
         "googlescholar_profile_search_load": create_googlescholar_profile_search_load(),
         "openaire_load": create_openaire_load(),
         "load_openalex": create_load_openalex(),

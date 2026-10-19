@@ -3,28 +3,6 @@
 # Documentation for this file format can be found in "The Data Catalog"
 # Link: https://docs.kedro.org/en/stable/data/data_catalog.html
 
-### REPOSITORY DB
-"dspacedb/public/{table}":
-  type: pandas.SQLTableDataset
-  table_name: "{table}"
-  load_args:
-    schema: "public"
-  credentials: "dspacedb"
-
-"dspacedb5/public/{table}":
-  type: pandas.SQLTableDataset
-  table_name: "{table}"
-  load_args:
-    schema: "public"
-  credentials: "dspacedb5"
-
-"dspacedb/dspace/{table}":
-  type: pandas.SQLTableDataset
-  table_name: "{table}"
-  load_args:
-    schema: "dspace"
-  credentials: "dspacedb"
-
 "voc_mariadb/{table}":
   type: pandas.SQLTableDataset
   table_name: "{table}"
