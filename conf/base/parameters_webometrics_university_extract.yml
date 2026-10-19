@@ -1,0 +1,9 @@
+webometrics_university_extract_options:
+  ranking_path: latin-america
+  ranking_year: 2026
+  ranking_edition: july
+  university_limit: 100
+  env: dev
+  dev_university_limit: 3
+  page_delay_seconds: 1
+  timeout_seconds: 30

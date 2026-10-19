@@ -168,6 +168,31 @@
   dataset:
     type: pandas.ParquetDataset
 
+"raw/webometrics/university/html":
+  type: partitions.PartitionedDataset
+  path: data/01_raw/webometrics/university/html
+  filename_suffix: ".html"
+  dataset:
+    type: text.TextDataset
+
+"raw/webometrics/university/html_dev":
+  type: partitions.PartitionedDataset
+  path: data/01_raw/webometrics/university/html_dev
+  filename_suffix: ".html"
+  dataset:
+    type: text.TextDataset
+
+"raw/webometrics/university/ranking_history":
+  type: partitions.PartitionedDataset
+  path: data/01_raw/webometrics/university/ranking_history
+  filename_suffix: ".parquet"
+  dataset:
+    type: pandas.ParquetDataset
+
+"raw/webometrics/university/ranking_history_dev":
+  type: pandas.ParquetDataset
+  filepath: data/01_raw/webometrics/university/ranking_history_dev.parquet
+
 "memory/openalex/work":
   type: MemoryDataset
 
