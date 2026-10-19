@@ -39,7 +39,9 @@ def _page(identifier: str, token: str | None = None) -> str:
           <metadata>
             <oai_dc:dc>
               <dc:title>Título {identifier}</dc:title>
+              <dc:title>Alternative title {identifier}</dc:title>
               <dc:date>2025</dc:date>
+              <dc:date>2021-03-04</dc:date>
               <dc:creator>Autor</dc:creator>
               <dc:type>article</dc:type>
               <dc:rights>openAccess</dc:rights>
@@ -94,6 +96,22 @@ def test_extract_identifiers_builds_manifest_with_deleted_records() -> None:
     assert manifest.loc[0, "set_id"] == ["col_1"]
     assert manifest["_source_key"].unique().tolist() == ["example"]
     assert len(preview) == 2
+
+
+def test_extract_rejects_unknown_environment() -> None:
+    try:
+        oai_extract_records(
+            base_url="https://example.edu/oai",
+            context="request",
+            env="deev",
+            source_key="example",
+            repository_identifier="example.edu",
+            institution_ror="https://ror.org/example",
+        )
+    except ValueError as error:
+        assert "deev" in str(error)
+    else:
+        raise AssertionError("Un entorno desconocido debía fallar")
 
 
 def test_extract_identifiers_combines_and_deduplicates_date_windows() -> None:
@@ -162,6 +180,12 @@ def test_extract_records_uses_dev_limit_and_adds_provenance() -> None:
     ]
     assert records["_metadata_prefix"].unique().tolist() == ["oai_dc"]
     assert records["_extract_datetime"].notna().all()
+    assert records.loc[0, "titles"] == [
+        "Título oai:repositorio.uca.edu.ar:1",
+        "Alternative title oai:repositorio.uca.edu.ar:1",
+    ]
+    assert records.loc[0, "dates"] == ["2025", "2021-03-04"]
+    assert records.loc[0, "date_issued"] == "2025"
 
 
 def test_finds_only_active_identifiers_missing_from_bulk_records() -> None:
@@ -176,6 +200,21 @@ def test_finds_only_active_identifiers_missing_from_bulk_records() -> None:
     missing = oai_find_missing_record_identifiers(manifest, records)
 
     assert missing["record_id"].tolist() == ["missing"]
+
+
+def test_missing_record_recovery_stops_when_bulk_pages_failed() -> None:
+    manifest = pd.DataFrame(
+        {"record_id": ["missing"], "is_deleted": [False]}
+    )
+    records = pd.DataFrame({"record_id": []})
+    page_errors = pd.DataFrame({"error_type": ["request_failed"]})
+
+    try:
+        oai_find_missing_record_identifiers(manifest, records, page_errors)
+    except RuntimeError as error:
+        assert "record_page_errors" in str(error)
+    else:
+        raise AssertionError("La reconciliación debía detener la recuperación")
 
 
 def test_merges_bulk_and_recovered_records_preferring_recovered() -> None:
@@ -226,6 +265,8 @@ def test_list_records_and_get_record_share_canonical_schema() -> None:
         "col_id",
         "title",
         "date_issued",
+        "titles",
+        "dates",
         "creators",
         "description",
         "types",
@@ -315,21 +356,21 @@ def test_extract_records_audits_failed_window_and_continues() -> None:
     assert errors["from"].tolist() == ["2025-01-01"]
 
 
-def test_extract_records_fails_instead_of_saving_partial_harvest() -> None:
+def test_extract_records_audits_failed_page_for_reconciliation() -> None:
     with patch(
         "kedro_cic.pipelines.oai_extract.nodes.get_oai_response",
         return_value=None,
     ):
-        try:
-            oai_extract_records(
-                base_url="https://example.edu/oai",
-                context="request",
-                env="full",
-                source_key="example",
-                repository_identifier="example.edu",
-                institution_ror="https://ror.org/example",
-            )
-        except RuntimeError as error:
-            assert "No se pudo completar la cosecha OAI" in str(error)
-        else:
-            raise AssertionError("La cosecha parcial debía fallar")
+        records, errors, preview = oai_extract_records(
+            base_url="https://example.edu/oai",
+            context="request",
+            env="full",
+            source_key="example",
+            repository_identifier="example.edu",
+            institution_ror="https://ror.org/example",
+        )
+
+    assert records.empty
+    assert preview.empty
+    assert errors["error_type"].tolist() == ["request_failed"]
+    assert errors["resumption_token"].isna().all()

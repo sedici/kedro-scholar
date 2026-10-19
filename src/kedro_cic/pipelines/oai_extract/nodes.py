@@ -21,13 +21,14 @@ def get_oai_response(
     # Usa el bundle de certifi para evitar errores de certificado en requests
     os.environ.setdefault("REQUESTS_CA_BUNDLE", certifi.where())
     os.environ.setdefault("SSL_CERT_FILE", certifi.where())
-    VERIFY_SSL = os.getenv("OAI_VERIFY_SSL", "false").lower() == "true"
-    CA_BUNDLE = os.getenv("OAI_CA_BUNDLE") or certifi.where()
-    requests.packages.urllib3.disable_warnings(category=InsecureRequestWarning)
+    verify_ssl = os.getenv("OAI_VERIFY_SSL", "true").lower() == "true"
+    ca_bundle = os.getenv("OAI_CA_BUNDLE") or certifi.where()
 
-    verify_param = CA_BUNDLE if VERIFY_SSL else False
+    verify_param = ca_bundle if verify_ssl else False
     if verify is not None:
         verify_param = verify
+    if verify_param is False:
+        requests.packages.urllib3.disable_warnings(category=InsecureRequestWarning)
 
     for attempt in range(1, max_retries + 1):
         start_time = time.time()
@@ -90,6 +91,8 @@ def oai_extract_identifiers(
     verify=None,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Build a manifest, optionally harvesting independent date windows."""
+    if env not in {"dev", "full"}:
+        raise ValueError(f"Unsupported OAI environment: {env}")
     identifiers = []
     iteration_limit = dev_page_limit if env == "dev" else page_limit
     windows = date_windows or [{}]
@@ -250,6 +253,7 @@ OAI_NAMESPACES = {
 
 OAI_RECORD_COLUMNS = [
     "record_id", "datestamp", "set_id", "col_id", "title", "date_issued",
+    "titles", "dates",
     "creators", "description", "types", "identifiers", "languages",
     "subjects", "publishers", "relations", "rights", "formats",
 ]
@@ -291,23 +295,25 @@ def parse_oai_record(record: ET.Element) -> dict | None:
     if header is None or metadata is None or header.get("status") == "deleted":
         return None
 
-    def _text(path: str):
-        node = metadata.find(path, OAI_NAMESPACES)
-        return node.text if node is not None else None
-
     def _texts(path: str) -> list[str | None]:
         return [node.text for node in metadata.findall(path, OAI_NAMESPACES)]
 
     identifier = header.find("oai:identifier", OAI_NAMESPACES)
     datestamp = header.find("oai:datestamp", OAI_NAMESPACES)
     sets = [node.text for node in header.findall("oai:setSpec", OAI_NAMESPACES)]
+    titles = _texts(".//dc:title")
+    dates = _texts(".//dc:date")
     return {
         "record_id": identifier.text if identifier is not None else None,
         "datestamp": datestamp.text if datestamp is not None else None,
         "set_id": sets,
         "col_id": sets[0] if sets else None,
-        "title": _text(".//dc:title"),
-        "date_issued": _text(".//dc:date"),
+        # Scalar aliases remain temporarily for compatibility with the current
+        # Data Vault. The plural columns preserve the complete Dublin Core data.
+        "title": titles[0] if titles else None,
+        "date_issued": dates[0] if dates else None,
+        "titles": titles,
+        "dates": dates,
         "creators": _texts(".//dc:creator"),
         "description": _texts(".//dc:description"),
         "types": _texts(".//dc:type"),
@@ -335,6 +341,8 @@ def oai_extract_records_by_identifiers(
     verify=None,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """Recover selected records with GetRecord and audit every failure."""
+    if env not in {"dev", "full"}:
+        raise ValueError(f"Unsupported OAI environment: {env}")
     records = []
     errors = []
     ids_limit = dev_identifier_limit if env == "dev" else identifier_limit
@@ -409,8 +417,14 @@ def oai_extract_records_by_identifiers(
 def oai_find_missing_record_identifiers(
     manifest: pd.DataFrame,
     records: pd.DataFrame,
+    page_errors: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """Return active manifest entries that are absent from harvested records."""
+    if page_errors is not None and not page_errors.empty:
+        raise RuntimeError(
+            "La cosecha ListRecords contiene páginas fallidas; "
+            "revise record_page_errors antes de iniciar recuperaciones GetRecord."
+        )
     active = manifest.loc[~manifest["is_deleted"].fillna(False)].copy()
     recovered_ids = records["record_id"].dropna().unique()
     return (
@@ -447,6 +461,8 @@ def oai_extract_records(
     date_windows: list[dict[str, str]] | None = None,
     verify=None,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    if env not in {"dev", "full"}:
+        raise ValueError(f"Unsupported OAI environment: {env}")
     if metadata_prefix != "oai_dc":
         raise ValueError(
             "oai_extract_records currently supports metadata_prefix=oai_dc"
@@ -485,8 +501,6 @@ def oai_extract_records(
             iteration_count += 1
 
             if response is None or not response.ok:
-                if date_windows is None:
-                    raise RuntimeError(f"No se pudo completar la cosecha OAI: {url}")
                 page_errors.append(
                     {
                         "from": window.get("from"),
@@ -500,9 +514,7 @@ def oai_extract_records(
 
             try:
                 root = ET.fromstring(response.text)
-            except ET.ParseError as error:
-                if date_windows is None:
-                    raise RuntimeError(f"Respuesta XML inválida para: {url}") from error
+            except ET.ParseError:
                 page_errors.append(
                     {
                         "from": window.get("from"),

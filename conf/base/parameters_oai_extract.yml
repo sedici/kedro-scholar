@@ -4,11 +4,11 @@
 # Documentation for this file format can be found in "Parameters"
 # Link: https://docs.kedro.org/en/0.19.9/configuration/parameters.html
 oai_extract_options:
-    source_key: conicet
-    base_url: https://ri.conicet.gov.ar/oai
+    source_key: sedici
+    base_url: https://sedici.unlp.edu.ar/oai
     context: request
-    repository_identifier: ri.conicet.gov.ar
-    institution_ror: https://ror.org/03cqe8w59
+    repository_identifier: sedici.unlp.edu.ar
+    institution_ror: https://ror.org/01tjs6929
     metadata_prefix: oai_dc
     dev_page_limit: 2
     dev_identifier_limit: 2
@@ -16,5 +16,4 @@ oai_extract_options:
     initial_resumption_token: null
     page_limit: null
     date_windows: null
-    iteration_limit: 1
     env: dev

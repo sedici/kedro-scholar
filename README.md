@@ -19,7 +19,7 @@ Layer-wise, the typical flow is: extraction/landing (raw/`ldg_`) → integration
 - Run the full project: `kedro run`
 - Run a specific pipeline (e.g., OAI load): `kedro run --pipeline oai_load`
 - Force `dev` for a single run: `kedro run --params oai_load_options.env=dev`
-- Force `prod` for a single run: `kedro run --params oai_load_options.env=prod`
+- Force a complete OAI load: `kedro run --pipeline oai_load --params oai_load_options.env=full`
 
 ## Available pipelines
 

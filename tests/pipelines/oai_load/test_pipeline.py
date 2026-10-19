@@ -9,6 +9,8 @@ def _raw_records() -> pd.DataFrame:
             "col_id": ["col_1"],
             "title": ["Título"],
             "date_issued": ["2025"],
+            "titles": [["Título", "Alternative title"]],
+            "dates": [["2025", "2021-03-04"]],
             "creators": [["Autora", "Autor"]],
             "description": [["Resumen"]],
             "types": [["article"]],
@@ -35,7 +37,9 @@ def test_load_records_matches_extract_contract_and_explodes_values() -> None:
     outputs = oai_load_records(_raw_records(), env="dev")
     records, creators, descriptions = outputs[:3]
     subjects = outputs[6]
-    sets = outputs[-1]
+    sets = outputs[11]
+    titles = outputs[12]
+    dates = outputs[13]
 
     assert len(records) == 1
     assert records.loc[0, "_source_key"] == "uca"
@@ -46,6 +50,17 @@ def test_load_records_matches_extract_contract_and_explodes_values() -> None:
     assert descriptions["description"].tolist() == ["Resumen"]
     assert subjects.empty
     assert sets["set_id"].tolist() == ["col_1", "com_1"]
+    assert titles["titles"].tolist() == ["Título", "Alternative title"]
+    assert dates["dates"].tolist() == ["2025", "2021-03-04"]
+
+
+def test_load_records_rejects_unknown_environment() -> None:
+    try:
+        oai_load_records(_raw_records(), env="deev")
+    except ValueError as error:
+        assert "deev" in str(error)
+    else:
+        raise AssertionError("Un entorno desconocido debía fallar")
 
 
 def test_load_identifiers_preserves_manifest_and_provenance() -> None:

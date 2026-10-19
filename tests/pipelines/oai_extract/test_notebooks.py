@@ -6,14 +6,8 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 NOTEBOOK_ROOT = PROJECT_ROOT / "notebooks/sources/oai"
 
 ACTIVE_NOTEBOOKS = {
-    "01_extract/oai_extract_get_oai_response.ipynb",
-    "01_extract/oai_extract_identifiers.ipynb",
-    "01_extract/oai_extract_records.ipynb",
-    "01_extract/oai_extract_records_by_identifiers.ipynb",
-    "01_extract/oai_reconcile_records.ipynb",
-    "02_load/oai_load_identifiers.ipynb",
-    "02_load/oai_load_records.ipynb",
-    "03_profile/oai_raw_profile.ipynb",
+    "oai_extract.ipynb",
+    "oai_load.ipynb",
 }
 
 
@@ -66,3 +60,13 @@ def test_oai_notebooks_are_clean_and_aligned_with_nodes() -> None:
         for name, definition in functions.items():
             assert name in expected
             assert definition == expected[name]
+
+
+def test_pipeline_notebooks_are_safe_in_memory_validations() -> None:
+    extract_source = (NOTEBOOK_ROOT / "oai_extract.ipynb").read_text()
+    load_source = (NOTEBOOK_ROOT / "oai_load.ipynb").read_text()
+
+    assert "solo puede ejecutarse con env=dev" in extract_source
+    assert "solo puede ejecutarse con env=dev" in load_source
+    assert "catalog.save" not in extract_source
+    assert "catalog.save" not in load_source

@@ -57,6 +57,7 @@ def create_pipeline(**kwargs) -> Pipeline:
             inputs=[
                 "raw/oai/identifiers#parquet",
                 "memory/oai/records_bulk",
+                "raw/oai/record_page_errors#parquet",
             ],
             outputs="raw/oai/missing_record_identifiers#parquet",
         ),

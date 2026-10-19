@@ -100,7 +100,10 @@ El pipeline realiza estos pasos:
    marcados como eliminados.
 2. `ListRecords` recupera los registros por ventana.
 3. Se comparan los registros obtenidos contra los identificadores activos.
-4. Cada faltante se intenta recuperar mediante `GetRecord`.
+4. Si `ListRecords` no dejó páginas fallidas, cada faltante se intenta
+   recuperar mediante `GetRecord`. Si hubo fallos, el pipeline se detiene
+   después de guardar `record_page_errors.parquet` para evitar una recuperación
+   individual masiva sobre una cosecha incompleta.
 5. Se consolidan la cosecha masiva y las recuperaciones individuales, sin
    duplicados por `record_id`.
 6. Las páginas y registros que siguen fallando quedan auditados.
@@ -281,16 +284,13 @@ contadores de ejecución.
 
 Extracción:
 
-- `01_extract/oai_extract_get_oai_response.ipynb` prueba el cliente HTTP.
-- `01_extract/oai_extract_identifiers.ipynb` prueba el manifiesto.
-- `01_extract/oai_extract_records.ipynb` prueba la cosecha masiva.
-- `01_extract/oai_extract_records_by_identifiers.ipynb` prueba `GetRecord`.
-- `01_extract/oai_reconcile_records.ipynb` prueba faltantes y consolidación.
+- `oai_extract.ipynb` reproduce en memoria el pipeline completo de extracción:
+  cliente HTTP, manifiesto, cosecha masiva, reconciliación y consolidación.
 
 Carga:
 
-- `02_load/oai_load_identifiers.ipynb` muestra las dos tablas del manifiesto.
-- `02_load/oai_load_records.ipynb` muestra las doce tablas de registros.
+- `oai_load.ipynb` carga una sola vez los parquet y muestra en memoria las dos
+  tablas del manifiesto y las catorce tablas derivadas de registros.
 
 Perfilamiento:
 

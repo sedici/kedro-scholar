@@ -37,6 +37,8 @@ def create_pipeline(**kwargs) -> Pipeline:
                     "ldg/oai/map_record_right",
                     "ldg/oai/map_record_format",
                     "ldg/oai/map_record_set",
+                    "ldg/oai/map_record_title",
+                    "ldg/oai/map_record_date",
                 ],
             ),
         ],

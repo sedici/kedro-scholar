@@ -53,6 +53,8 @@ def oai_load_identifiers(df_identifiers_raw: pd.DataFrame) -> pd.DataFrame:
 
 
 def oai_load_records(df_records_raw: pd.DataFrame, env: str = 'dev') -> pd.DataFrame:
+    if env not in {'dev', 'full'}:
+        raise ValueError(f'Unsupported OAI environment: {env}')
     df_records_raw = _normalize_extract_datetime(df_records_raw.copy())
     load_dt = _pick_load_datetime(df_records_raw)
 
@@ -101,6 +103,8 @@ def oai_load_records(df_records_raw: pd.DataFrame, env: str = 'dev') -> pd.DataF
     df_record_rights = _explode('rights')
     df_record_formats = _explode('formats')
     df_record_sets = _explode('set_id')
+    df_record_titles = _explode('titles')
+    df_record_dates = _explode('dates')
 
 #    df_record_sets = _select(['record_id','set_id', 'extract_datetime'])
 #    sets_df = df_record_sets.pop('set_id').apply(pd.Series)
@@ -111,7 +115,8 @@ def oai_load_records(df_records_raw: pd.DataFrame, env: str = 'dev') -> pd.DataF
     return df_records, df_record_creators, df_record_descriptions, \
         df_record_types, df_record_identifiers, df_record_languages, \
         df_record_subjects, df_record_publishers, df_record_relations, \
-        df_record_rights, df_record_formats, df_record_sets
+        df_record_rights, df_record_formats, df_record_sets, \
+        df_record_titles, df_record_dates
 
 
 def oai_load_sets(df: pd.DataFrame) -> pd.DataFrame:
