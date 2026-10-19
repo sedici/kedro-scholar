@@ -1,9 +1,22 @@
 import pandas as pd
 
-from kedro_cic.pipelines.vocsedici_load.nodes import load_vocsedici_tables
+from kedro_cic.pipelines.vocsedici_load import create_pipeline
+from kedro_cic.pipelines.vocsedici_load.nodes import vocsedici_load_tables
 
 
-def test_load_vocsedici_tables_preserves_extract_metadata_and_adds_load_datetime():
+def test_vocsedici_load_pipeline_uses_current_landing_datasets():
+    pipeline = create_pipeline()
+    pipeline_node = pipeline.nodes[0]
+
+    assert pipeline_node.name == "vocsedici_load_tables"
+    assert len(pipeline_node.inputs) == 26
+    assert len(pipeline_node.outputs) == 26
+    assert all("_legacy" not in dataset for dataset in pipeline_node.inputs)
+    assert all("_legacy" not in dataset for dataset in pipeline_node.outputs)
+    assert "vocsedici_load" in pipeline_node.tags
+
+
+def test_vocsedici_load_tables_preserves_extract_metadata_and_adds_load_datetime():
     base_df = pd.DataFrame(
         {
             "nid": [1],
@@ -18,7 +31,7 @@ def test_load_vocsedici_tables_preserves_extract_metadata_and_adds_load_datetime
         }
     )
 
-    outputs = load_vocsedici_tables(*([base_df] * 26))
+    outputs = vocsedici_load_tables(*([base_df] * 26))
     loaded_node = outputs[0]
 
     assert loaded_node.loc[0, "_source_system"] == "voc"

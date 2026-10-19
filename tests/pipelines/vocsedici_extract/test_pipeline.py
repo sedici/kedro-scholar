@@ -1,45 +1,32 @@
 import pandas as pd
 
-from kedro_cic.pipelines.vocsedici_extract.nodes import vocsedici_extract_tables
+from kedro_cic.pipelines.vocsedici_extract import create_pipeline
+from kedro_cic.pipelines.vocsedici_extract.nodes import (
+    VOCSEDICI_TABLES,
+    vocsedici_extract_tables,
+)
+
+
+def test_vocsedici_extract_pipeline_uses_current_raw_datasets():
+    pipeline = create_pipeline()
+    pipeline_node = pipeline.nodes[0]
+
+    assert pipeline_node.name == "vocsedici_extract_tables"
+    assert len(pipeline_node.outputs) == len(VOCSEDICI_TABLES)
+    assert all("_legacy" not in output for output in pipeline_node.outputs)
+    assert "vocsedici_extract" in pipeline_node.tags
 
 
 def test_vocsedici_extract_tables_adds_extract_metadata():
     base_df = pd.DataFrame({"nid": [1]})
 
     outputs = vocsedici_extract_tables(
-        [
-            "node",
-            "node_field_data",
-            "paragraphs_item",
-            "paragraphs_item_field_data",
-            "paragraph__field_persona_id",
-            "paragraph__field_institucion",
-            "paragraph__field_fecha_inicio",
-            "paragraph__field_fecha_fin",
-            "node__field_nombre",
-            "node__field_apellido",
-            "node__field_orcid",
-            "node__field_mail",
-            "node__field_dni",
-            "node__field_cuit",
-            "node__field_telefono",
-            "node__field_direcci_n",
-            "node__field_google_scholar",
-            "node__field_researchgate",
-            "node__field_old_id",
-            "node__field_filiacion",
-            "node__field_nombre_institucion",
-            "node__field_nombre_institucion_variant",
-            "node__field_abreviatura",
-            "node__field_id_pidu",
-            "node__field_id_termino",
-            "node__field_padre",
-        ],
+        VOCSEDICI_TABLES,
         "voc_sedici",
         "dev",
         "",
         None,
-        *([base_df] * 26),
+        *([base_df] * len(VOCSEDICI_TABLES)),
     )
 
     extracted_node = outputs[0]

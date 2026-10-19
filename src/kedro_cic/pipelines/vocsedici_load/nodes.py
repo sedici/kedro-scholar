@@ -42,5 +42,5 @@ def _prepare_table(df: pd.DataFrame) -> pd.DataFrame:
     return _add_load_metadata(prepared_df)
 
 
-def load_vocsedici_tables(*dataframes):
+def vocsedici_load_tables(*dataframes):
     return tuple(_prepare_table(df) for df in dataframes)

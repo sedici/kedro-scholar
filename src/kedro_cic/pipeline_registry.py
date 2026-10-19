@@ -9,9 +9,6 @@ from kedro_cic.pipelines.openaire_extract import (
 from kedro_cic.pipelines.extract_openalex import (
     create_pipeline as create_extract_openalex,
 )
-from kedro_cic.pipelines.extract_vocsedici import (
-    create_pipeline as create_extract_vocsedici,
-)
 from kedro_cic.pipelines.googlescholar_profile_load import (
     create_pipeline as create_googlescholar_profile_load,
 )
@@ -20,9 +17,6 @@ from kedro_cic.pipelines.googlescholar_profile_search_load import (
 )
 from kedro_cic.pipelines.openaire_load import create_pipeline as create_openaire_load
 from kedro_cic.pipelines.load_openalex import create_pipeline as create_load_openalex
-from kedro_cic.pipelines.load_vocsedici import (
-    create_pipeline as create_load_vocsedici,
-)
 from kedro_cic.pipelines.oai_extract import create_pipeline as create_oai_extract
 from kedro_cic.pipelines.oai_load import create_pipeline as create_oai_load
 from kedro_cic.pipelines.openalex_extract import (
@@ -52,11 +46,9 @@ def register_pipelines() -> Dict[str, Pipeline]:
     pipelines = {
         "openaire_extract": create_openaire_extract(),
         "openalex_extract": create_openalex_extract(),
-        "extract_vocsedici": create_extract_vocsedici(),
         "googlescholar_profile_search_load": create_googlescholar_profile_search_load(),
         "openaire_load": create_openaire_load(),
         "load_openalex": create_load_openalex(),
-        "load_vocsedici": create_load_vocsedici(),
         "oai_extract": create_oai_extract(),
         "oai_load": create_oai_load(),
         "googlescholar_profile_load": create_googlescholar_profile_load(),
