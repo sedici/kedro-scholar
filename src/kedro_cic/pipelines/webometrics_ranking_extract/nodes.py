@@ -69,11 +69,11 @@ def parse_webometrics_ranking_page(
         cells = row.find_all("td", recursive=False)
         if len(cells) != 7:  # noqa: PLR2004
             continue
-        institution_link = cells[2].find("a", href=True)
+        university_link = cells[2].find("a", href=True)
         country = cells[3].select_one("span.fi")
-        if institution_link is None or country is None:
+        if university_link is None or country is None:
             continue
-        institution_url = urljoin(source_url, institution_link["href"])
+        university_url = urljoin(source_url, university_link["href"])
         country_code = next(
             (
                 item.removeprefix("fi-")
@@ -84,10 +84,10 @@ def parse_webometrics_ranking_page(
         )
         records.append(
             {
-                "institution_name": _normalize_text(institution_link.get_text()),
-                "institution_url": institution_url,
-                "institution_slug": unquote(
-                    urlparse(institution_url).path.strip("/")
+                "university_name": _normalize_text(university_link.get_text()),
+                "university_url": university_url,
+                "university_slug": unquote(
+                    urlparse(university_url).path.strip("/")
                 ),
                 "country_code": country_code,
                 "regional_rank": _parse_rank(cells[0].get_text()),
@@ -112,15 +112,15 @@ def _resolve_outputs(
     env: str,
     partition_key: str,
     html_pages: dict,
-    institutions: pd.DataFrame,
+    universities: pd.DataFrame,
 ):
     """Separa las salidas de desarrollo de las particiones productivas."""
     if env == "dev":
-        return {}, html_pages, {}, institutions
-    return html_pages, {}, {partition_key: institutions}, institutions.head(1000)
+        return {}, html_pages, {}, {partition_key: universities}
+    return html_pages, {}, {partition_key: universities}, universities.head(1000)
 
 
-def extract_webometrics_ranking(
+def webometrics_ranking_extract(
     ranking_path: str,
     env: str = "dev",
     max_pages: int | None = None,
@@ -173,21 +173,21 @@ def extract_webometrics_ranking(
         if page_number <= expected_pages:
             time.sleep(float(page_delay_seconds))
 
-    institutions = pd.concat(frames, ignore_index=True)
-    retrieved_pages = institutions["page_number"].nunique()
-    ranks = institutions["regional_rank"].dropna().astype(int)
-    expected_institutions = (
+    universities = pd.concat(frames, ignore_index=True)
+    retrieved_pages = universities["page_number"].nunique()
+    ranks = universities["regional_rank"].dropna().astype(int)
+    expected_universities = (
         int(ranks.max()) if retrieved_pages == expected_pages else None
     )
-    ranks_are_complete = expected_institutions is not None and sorted(
+    ranks_are_complete = expected_universities is not None and sorted(
         ranks.tolist()
-    ) == list(range(1, expected_institutions + 1))
+    ) == list(range(1, expected_universities + 1))
     is_complete = retrieved_pages == expected_pages and ranks_are_complete
-    institutions["expected_page_count"] = expected_pages
-    institutions["retrieved_page_count"] = retrieved_pages
-    institutions["expected_institution_count"] = expected_institutions
-    institutions["retrieved_institution_count"] = len(institutions)
-    institutions["is_complete_extraction"] = is_complete
+    universities["expected_page_count"] = expected_pages
+    universities["retrieved_page_count"] = retrieved_pages
+    universities["expected_university_count"] = expected_universities
+    universities["retrieved_university_count"] = len(universities)
+    universities["is_complete_extraction"] = is_complete
     if env == "prod" and max_pages is None and not is_complete:
         raise RuntimeError("La extracción productiva de Webometrics quedó incompleta.")
     partition_key = f"{edition_key}/{ranking_path}"
@@ -196,7 +196,7 @@ def extract_webometrics_ranking(
         ranking_path,
         retrieved_pages,
         expected_pages,
-        len(institutions),
+        len(universities),
         is_complete,
     )
-    return _resolve_outputs(env, partition_key, html_pages, institutions)
+    return _resolve_outputs(env, partition_key, html_pages, universities)

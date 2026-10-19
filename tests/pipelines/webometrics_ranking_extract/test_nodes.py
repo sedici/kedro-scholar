@@ -2,9 +2,9 @@ from unittest.mock import Mock, patch
 
 import pandas as pd
 import pytest
-from kedro_cic.pipelines.webometrics_extract.nodes import (
-    extract_webometrics_ranking,
+from kedro_cic.pipelines.webometrics_ranking_extract.nodes import (
     parse_webometrics_ranking_page,
+    webometrics_ranking_extract,
 )
 
 EXPECTED_PAGE_COUNT = 2
@@ -48,8 +48,8 @@ def test_parse_ranking_page_preserves_metrics_url_and_edition():
         pd.Timestamp("2026-09-15"),
     )
     assert expected_pages == EXPECTED_PAGE_COUNT
-    assert result.loc[0, "institution_slug"] == "universidad-nacional-de-la-plata"
-    assert result.loc[0, "institution_url"].endswith("/universidad-nacional-de-la-plata")
+    assert result.loc[0, "university_slug"] == "universidad-nacional-de-la-plata"
+    assert result.loc[0, "university_url"].endswith("/universidad-nacional-de-la-plata")
     assert result.loc[0, "country_code"] == "ar"
     assert result.loc[0, "ranking_year"] == RANKING_YEAR
     assert result.loc[0, "ranking_edition"] == "july"
@@ -72,21 +72,23 @@ def test_last_page_does_not_redefine_total_page_count():
     assert visible_page_count == 1
 
 
-@patch("kedro_cic.pipelines.webometrics_extract.nodes.requests.Session")
+@patch("kedro_cic.pipelines.webometrics_ranking_extract.nodes.requests.Session")
 def test_dev_extraction_is_bounded_and_marked_incomplete(session_class):
     page_one = _ranking_html([(1, 53, "usp", "USP", "br", 79, 227, 46)])
     session_class.return_value.get.return_value = _response(page_one, 1)
-    raw_html, raw_html_dev, institutions, preview = extract_webometrics_ranking(
+    raw_html, raw_html_dev, universities, preview = webometrics_ranking_extract(
         "latin-america", env="dev", max_pages=1, page_delay_seconds=0
     )
-    assert raw_html == {} and institutions == {}
+    assert raw_html == {} and universities == {}
     assert list(raw_html_dev) == ["2026-july/latin-america/page-001"]
-    assert preview["expected_page_count"].eq(2).all()
-    assert preview["retrieved_page_count"].eq(1).all()
-    assert not preview["is_complete_extraction"].any()
+    assert list(preview) == ["2026-july/latin-america"]
+    preview_frame = preview["2026-july/latin-america"]
+    assert preview_frame["expected_page_count"].eq(2).all()
+    assert preview_frame["retrieved_page_count"].eq(1).all()
+    assert not preview_frame["is_complete_extraction"].any()
 
 
-@patch("kedro_cic.pipelines.webometrics_extract.nodes.requests.Session")
+@patch("kedro_cic.pipelines.webometrics_ranking_extract.nodes.requests.Session")
 def test_complete_production_extraction_has_consecutive_ranks(session_class):
     page_one = _ranking_html([(1, 53, "usp", "USP", "br", 79, 227, 46)])
     page_two = _ranking_html(
@@ -97,18 +99,18 @@ def test_complete_production_extraction_has_consecutive_ranks(session_class):
         _response(page_one, 1),
         _response(page_two, 2),
     ]
-    raw_html, _, institutions, preview = extract_webometrics_ranking(
+    raw_html, _, universities, preview = webometrics_ranking_extract(
         "latin-america", env="prod", page_delay_seconds=0
     )
     assert len(raw_html) == EXPECTED_PAGE_COUNT
-    assert list(institutions) == ["2026-july/latin-america"]
-    assert institutions["2026-july/latin-america"]["regional_rank"].tolist() == [1, 2]
-    assert preview["expected_institution_count"].eq(EXPECTED_PAGE_COUNT).all()
-    assert preview["retrieved_institution_count"].eq(EXPECTED_PAGE_COUNT).all()
+    assert list(universities) == ["2026-july/latin-america"]
+    assert universities["2026-july/latin-america"]["regional_rank"].tolist() == [1, 2]
+    assert preview["expected_university_count"].eq(EXPECTED_PAGE_COUNT).all()
+    assert preview["retrieved_university_count"].eq(EXPECTED_PAGE_COUNT).all()
     assert preview["is_complete_extraction"].all()
 
 
-@patch("kedro_cic.pipelines.webometrics_extract.nodes.requests.Session")
+@patch("kedro_cic.pipelines.webometrics_ranking_extract.nodes.requests.Session")
 def test_production_rejects_a_gap_in_regional_ranks(session_class):
     page_one = _ranking_html([(1, 53, "usp", "USP", "br", 79, 227, 46)])
     page_two = _ranking_html([(3, 216, "ufrj", "UFRJ", "br", 243, 501, 295)])
@@ -117,11 +119,11 @@ def test_production_rejects_a_gap_in_regional_ranks(session_class):
         _response(page_two, 2),
     ]
     with pytest.raises(RuntimeError, match="incompleta"):
-        extract_webometrics_ranking(
+        webometrics_ranking_extract(
             "latin-america", env="prod", page_delay_seconds=0
         )
 
 
 def test_rejects_non_path_filter():
     with pytest.raises(ValueError, match="ranking_path"):
-        extract_webometrics_ranking("https://example.org/latin-america")
+        webometrics_ranking_extract("https://example.org/latin-america")

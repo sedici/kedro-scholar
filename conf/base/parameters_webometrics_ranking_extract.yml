@@ -1,4 +1,4 @@
-webometrics_extract_options:
+webometrics_ranking_extract_options:
   ranking_path: latin-america
   env: dev
   max_pages: 2

@@ -39,8 +39,11 @@ from kedro_cic.pipelines.vocsedici_extract import (
     create_pipeline as create_vocsedici_extract,
 )
 from kedro_cic.pipelines.vocsedici_load import create_pipeline as create_vocsedici_load
-from kedro_cic.pipelines.webometrics_extract import (
-    create_pipeline as create_webometrics_extract,
+from kedro_cic.pipelines.webometrics_ranking_extract import (
+    create_pipeline as create_webometrics_ranking_extract,
+)
+from kedro_cic.pipelines.webometrics_ranking_load import (
+    create_pipeline as create_webometrics_ranking_load,
 )
 
 
@@ -66,7 +69,8 @@ def register_pipelines() -> Dict[str, Pipeline]:
         "googlescholar_profile_load": create_googlescholar_profile_load(),
         "vocsedici_extract": create_vocsedici_extract(),
         "vocsedici_load": create_vocsedici_load(),
-        "webometrics_extract": create_webometrics_extract(),
+        "webometrics_ranking_extract": create_webometrics_ranking_extract(),
+        "webometrics_ranking_load": create_webometrics_ranking_load(),
     }
     pipelines["__default__"] = sum(pipelines.values())
     # Temporary aliases for notebooks and operational commands written with
