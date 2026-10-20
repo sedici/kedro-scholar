@@ -1,12 +1,16 @@
 # Extracción anual de OpenAlex
 
 `openalex_extract` obtiene obras de OpenAlex para un único año de publicación.
-Cada ejecución productiva conserva una partición identificada por año, por
-ejemplo `2026.parquet`.
+A partir de esas obras descubre los autores, instituciones, fuentes y funders
+relacionados. En esta etapa hidrata autores, instituciones y fuentes; los
+funders quedan disponibles como relación diagnóstica, sin una consulta adicional.
 
-La configuración base usa `env: dev`, una página y diez registros. En ese modo
-solo se reemplaza `data/01_raw/openalex/work/yearly_dev.parquet` y no se escribe
-ninguna partición destinada a carga.
+Cada ejecución productiva conserva particiones identificadas por año, por
+ejemplo `2026.parquet`, tanto para obras como para las entidades hidratadas.
+
+La configuración base usa `env: dev`, una página, diez obras y hasta cinco
+entidades relacionadas de cada tipo. En ese modo sólo se reemplazan los archivos
+`yearly_dev.parquet`; no se escribe ninguna partición destinada a carga.
 
 ```bash
 kedro run --pipeline openalex_extract
@@ -22,6 +26,8 @@ openalex_extract_options:
   work_query_options:
     per_page: 100
     max_pages:
+  related_entity_options:
+    entity_limit:
 ```
 
 Después ejecutar el mismo pipeline. La carga de las particiones anuales es una

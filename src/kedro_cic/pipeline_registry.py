@@ -6,9 +6,6 @@ from kedro.pipeline import Pipeline
 from kedro_cic.pipelines.openaire_extract import (
     create_pipeline as create_openaire_extract,
 )
-from kedro_cic.pipelines.extract_openalex import (
-    create_pipeline as create_extract_openalex,
-)
 from kedro_cic.pipelines.googlescholar_profile_load import (
     create_pipeline as create_googlescholar_profile_load,
 )
@@ -59,8 +56,4 @@ def register_pipelines() -> Dict[str, Pipeline]:
         "webometrics_university_extract": create_webometrics_university_extract(),
     }
     pipelines["__default__"] = sum(pipelines.values())
-    # Temporary aliases for notebooks and operational commands written with
-    # the previous action-source naming convention. They are intentionally
-    # excluded from __default__ to avoid duplicate execution.
-    pipelines["extract_openalex"] = create_extract_openalex()
     return pipelines

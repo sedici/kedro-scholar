@@ -12,3 +12,8 @@ openalex_extract_options:
     max_pages: 1
     page_delay_seconds: 1
     extra_filters: {}
+  related_entity_options:
+    dev_entity_limit: 5
+    entity_limit: null
+    timeout: [5, 30]
+    request_delay_seconds: 0.1

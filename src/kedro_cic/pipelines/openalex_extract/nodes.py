@@ -1,7 +1,7 @@
 """Nodes for extracting bounded, reproducible batches from OpenAlex."""
 
 # The public node signatures mirror Kedro parameter inputs explicitly.
-# ruff: noqa: PLR0913
+# ruff: noqa: PLR0913, PLR0915
 
 import json
 import logging
@@ -139,7 +139,7 @@ def _resolve_output(
     )
 
 
-def extract_openalex_publication_year(
+def openalex_extract_work(
     filter_value: str,
     filter_field: str,
     publication_year: int,
@@ -148,8 +148,10 @@ def extract_openalex_publication_year(
     institution_ror: str = "",
     query_options: dict | None = None,
     cleaner: Callable[[pd.DataFrame], pd.DataFrame] | None = None,
-) -> tuple[dict[str, pd.DataFrame], pd.DataFrame]:
+) -> tuple[dict[str, pd.DataFrame], pd.DataFrame, pd.DataFrame]:
     """Extrae un año y limita la paginación cuando se ejecuta en desarrollo."""
+    if env not in {"dev", "prod"}:
+        raise ValueError(f"Unsupported OpenAlex environment: {env}")
     publication_year = int(publication_year)
     query_options = query_options or {}
     per_page = int(query_options.get("per_page", 100))
@@ -265,4 +267,215 @@ def extract_openalex_publication_year(
         output_dataset,
         partition_label,
     )
-    return yearly_partition, result.head(1000)
+    return yearly_partition, result, result.head(1000)
+
+
+def _openalex_items(value) -> list:
+    """Normaliza listas provenientes de JSON o de columnas Parquet."""
+    if value is None or value is pd.NA:
+        return []
+    if hasattr(value, "tolist") and not isinstance(value, (str, bytes, dict)):
+        value = value.tolist()
+    if isinstance(value, dict):
+        return [value]
+    if isinstance(value, (list, tuple, set)):
+        return list(value)
+    return []
+
+
+def _openalex_relation_frame(rows: list[dict], id_column: str) -> pd.DataFrame:
+    return (
+        pd.DataFrame(rows, columns=["work_id", id_column])
+        .dropna(subset=[id_column])
+        .drop_duplicates()
+        .reset_index(drop=True)
+    )
+
+
+def openalex_extract_author_ids(df_work: pd.DataFrame) -> pd.DataFrame:
+    rows = []
+    for work in df_work[["id", "authorships"]].to_dict("records"):
+        for authorship in _openalex_items(work["authorships"]):
+            author = authorship.get("author") or {}
+            rows.append({"work_id": work["id"], "author_id": author.get("id")})
+    return _openalex_relation_frame(rows, "author_id")
+
+
+def openalex_extract_institution_ids(df_work: pd.DataFrame) -> pd.DataFrame:
+    rows = []
+    for work in df_work[["id", "authorships"]].to_dict("records"):
+        for authorship in _openalex_items(work["authorships"]):
+            for institution in _openalex_items(authorship.get("institutions")):
+                rows.append(
+                    {"work_id": work["id"], "institution_id": institution.get("id")}
+                )
+    return _openalex_relation_frame(rows, "institution_id")
+
+
+def openalex_extract_source_ids(df_work: pd.DataFrame) -> pd.DataFrame:
+    rows = []
+    for work in df_work[["id", "locations"]].to_dict("records"):
+        for location in _openalex_items(work["locations"]):
+            source = location.get("source") or {}
+            rows.append({"work_id": work["id"], "source_id": source.get("id")})
+    return _openalex_relation_frame(rows, "source_id")
+
+
+def openalex_extract_funder_ids(df_work: pd.DataFrame) -> pd.DataFrame:
+    rows = []
+    for work in df_work[["id", "funders", "awards"]].to_dict("records"):
+        funder_ids = {
+            funder.get("id")
+            for funder in _openalex_items(work["funders"])
+            if isinstance(funder, dict)
+        }
+        funder_ids.update(
+            award.get("funder_id")
+            for award in _openalex_items(work["awards"])
+            if isinstance(award, dict)
+        )
+        rows.extend(
+            {"work_id": work["id"], "funder_id": funder_id}
+            for funder_id in funder_ids
+        )
+    return _openalex_relation_frame(rows, "funder_id")
+
+
+def _openalex_short_id(openalex_id: str) -> str:
+    return str(openalex_id).rstrip("/").rsplit("/", 1)[-1]
+
+
+def _openalex_serialize_nested_columns(frame: pd.DataFrame) -> pd.DataFrame:
+    """Serializa valores JSON anidados para producir columnas Parquet estables."""
+    result = frame.copy()
+    for column in result.columns:
+        has_nested_values = result[column].map(
+            lambda value: isinstance(value, (dict, list))
+        ).any()
+        if has_nested_values:
+            result[column] = result[column].map(
+                lambda value: json.dumps(value, ensure_ascii=False, sort_keys=True)
+                if isinstance(value, (dict, list))
+                else value
+            )
+    return result
+
+
+def _openalex_extract_entities_by_ids(
+    entity: str,
+    ids,
+    *,
+    env: str,
+    institution_ror: str,
+    publication_year: int,
+    dev_entity_limit: int = 5,
+    entity_limit: int | None = None,
+    timeout=(5, 30),
+    request_delay_seconds: float = 0.1,
+) -> tuple[dict[str, pd.DataFrame], pd.DataFrame, pd.DataFrame]:
+    """Hidrata entidades relacionadas y conserva la misma partición anual."""
+    if env not in {"dev", "prod"}:
+        raise ValueError(f"Unsupported OpenAlex environment: {env}")
+    if isinstance(timeout, list):
+        timeout = tuple(timeout)
+    unique_ids = pd.Series(ids, dtype="string").dropna().drop_duplicates()
+    limit = dev_entity_limit if env == "dev" else entity_limit
+    selected_ids = unique_ids.head(limit).tolist() if limit is not None else unique_ids.tolist()
+    records, errors = [], []
+    session = requests.Session()
+    extract_datetime = pd.Timestamp.now(tz="UTC").floor("s").tz_localize(None)
+
+    for openalex_id in selected_ids:
+        url = f"https://api.openalex.org/{entity}/{_openalex_short_id(openalex_id)}"
+        try:
+            response = session.get(url, timeout=timeout)
+            response.raise_for_status()
+            records.append(response.json())
+        except requests.RequestException as error:
+            errors.append(
+                {"entity": entity, "openalex_id": openalex_id, "error": str(error)}
+            )
+        if request_delay_seconds:
+            time.sleep(request_delay_seconds)
+
+    result = _openalex_serialize_nested_columns(pd.DataFrame.from_records(records))
+    result["source_system"] = "openalex"
+    result["entity_type"] = entity.removesuffix("s")
+    result["extract_datetime"] = extract_datetime
+    result["institution_ror"] = institution_ror
+    result["source_work_year"] = int(publication_year)
+    result["requested_entity_count"] = len(selected_ids)
+    result["available_entity_count"] = len(unique_ids)
+    partitions = {} if env == "dev" else {str(publication_year): result}
+    return partitions, result.head(1000), pd.DataFrame(
+        errors, columns=["entity", "openalex_id", "error"]
+    )
+
+
+def openalex_extract_authors(
+    df_ids: pd.DataFrame,
+    env: str,
+    institution_ror: str,
+    publication_year: int,
+    dev_entity_limit: int,
+    entity_limit: int | None,
+    timeout,
+    request_delay_seconds: float,
+):
+    return _openalex_extract_entities_by_ids(
+        "authors",
+        df_ids["author_id"],
+        env=env,
+        institution_ror=institution_ror,
+        publication_year=publication_year,
+        dev_entity_limit=dev_entity_limit,
+        entity_limit=entity_limit,
+        timeout=timeout,
+        request_delay_seconds=request_delay_seconds,
+    )
+
+
+def openalex_extract_institutions(
+    df_ids: pd.DataFrame,
+    env: str,
+    institution_ror: str,
+    publication_year: int,
+    dev_entity_limit: int,
+    entity_limit: int | None,
+    timeout,
+    request_delay_seconds: float,
+):
+    return _openalex_extract_entities_by_ids(
+        "institutions",
+        df_ids["institution_id"],
+        env=env,
+        institution_ror=institution_ror,
+        publication_year=publication_year,
+        dev_entity_limit=dev_entity_limit,
+        entity_limit=entity_limit,
+        timeout=timeout,
+        request_delay_seconds=request_delay_seconds,
+    )
+
+
+def openalex_extract_sources(
+    df_ids: pd.DataFrame,
+    env: str,
+    institution_ror: str,
+    publication_year: int,
+    dev_entity_limit: int,
+    entity_limit: int | None,
+    timeout,
+    request_delay_seconds: float,
+):
+    return _openalex_extract_entities_by_ids(
+        "sources",
+        df_ids["source_id"],
+        env=env,
+        institution_ror=institution_ror,
+        publication_year=publication_year,
+        dev_entity_limit=dev_entity_limit,
+        entity_limit=entity_limit,
+        timeout=timeout,
+        request_delay_seconds=request_delay_seconds,
+    )

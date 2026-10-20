@@ -118,6 +118,17 @@
   type: pandas.ParquetDataset
   filepath: data/01_raw/openalex/work/yearly_dev.parquet
 
+"raw/openalex/{entity}/yearly":
+  type: partitions.PartitionedDataset
+  path: data/01_raw/openalex/{entity}/yearly
+  filename_suffix: ".parquet"
+  dataset:
+    type: pandas.ParquetDataset
+
+"raw/openalex/{entity}/yearly_dev":
+  type: pandas.ParquetDataset
+  filepath: data/01_raw/openalex/{entity}/yearly_dev.parquet
+
 "raw/webometrics/ranking/html":
   type: partitions.PartitionedDataset
   path: data/01_raw/webometrics/ranking/html
