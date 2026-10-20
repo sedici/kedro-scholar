@@ -1,5 +1,5 @@
 """
-This is a boilerplate pipeline 'load_openalex'
+This is a boilerplate pipeline 'openalex_load'
 generated using Kedro 1.1.1
 """
 

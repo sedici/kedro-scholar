@@ -1,3 +1,5 @@
+"""Nodes for transforming OpenAlex raw resources into landing tables."""
+
 import json
 
 import pandas as pd
@@ -17,6 +19,13 @@ _CORE_EXTRACTED_META_COLS = [
 _LEGACY_EXTRACTED_META_COLS = ["_filter_param", "_filter_value", "_extract_datetime"]
 _EXTRACTED_META_COLS = [*_CORE_EXTRACTED_META_COLS, *_LEGACY_EXTRACTED_META_COLS]
 
+
+def openalex_load_stage_entity(
+    yearly_dev: pd.DataFrame,
+) -> pd.DataFrame:
+    """Mantiene una muestra dev en memoria para reutilizarla aguas abajo."""
+    return yearly_dev.copy()
+
 def _select_with_metadata(df: pd.DataFrame, columns: list[str]) -> pd.DataFrame:
     df = _add_openalex_extracted_metadata(df)
     return df.loc[:, [*columns, *_EXTRACTED_META_COLS]].copy()
@@ -32,6 +41,28 @@ def _stringify_object_columns(
             continue
         if pd.api.types.is_object_dtype(df[column]):
             df[column] = df[column].where(df[column].notna(), pd.NA).astype("string")
+    return df
+
+
+def _deserialize_json_value(value):
+    if not isinstance(value, str):
+        return value
+    stripped = value.strip()
+    if not stripped or stripped[0] not in "[{":
+        return value
+    try:
+        return json.loads(stripped)
+    except json.JSONDecodeError:
+        return value
+
+
+def _deserialize_nested_columns(df: pd.DataFrame) -> pd.DataFrame:
+    df = df.copy()
+    for column in df.columns:
+        if pd.api.types.is_object_dtype(df[column]) or pd.api.types.is_string_dtype(
+            df[column]
+        ):
+            df[column] = df[column].map(_deserialize_json_value)
     return df
 
 
@@ -54,7 +85,7 @@ def _serialize_nested_columns(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def _add_openalex_extracted_metadata(df: pd.DataFrame) -> pd.DataFrame:
-    df = df.copy()
+    df = _deserialize_nested_columns(df)
     for col in _EXTRACTED_META_COLS:
         if col not in df.columns:
             df[col] = pd.NA
@@ -64,6 +95,7 @@ def _add_openalex_extracted_metadata(df: pd.DataFrame) -> pd.DataFrame:
         df["extract_date"] = pd.to_datetime(df["extract_date"], errors="coerce").dt.date
     return df
 
+
 def _add_openalex_loaded_metadata(df: pd.DataFrame, load_datetime=None) -> pd.DataFrame:
     df = _serialize_nested_columns(df)
     if load_datetime is None:
@@ -72,12 +104,7 @@ def _add_openalex_loaded_metadata(df: pd.DataFrame, load_datetime=None) -> pd.Da
     df["_load_datetime"] = load_datetime
     return df
 
-def load_openalex_stage_work(df_work_raw: pd.DataFrame) -> pd.DataFrame:
-    """Mantiene work en memoria para reutilizarlo aguas abajo sin releer parquet."""
-    return df_work_raw
-
-
-def load_openalex_work(df_work_raw, load_datetime=None):
+def openalex_load_work(df_work_raw, load_datetime=None):
     """Limpia y transforma los datos de OpenAlex para su almacenamiento en una base de datos relacional."""
     df_work_raw = _add_openalex_extracted_metadata(df_work_raw)
 
@@ -149,7 +176,7 @@ def load_openalex_work(df_work_raw, load_datetime=None):
     # ids
     df_ids = pd.json_normalize(df_work['ids']).reset_index(drop=True)
     df_work = pd.concat([df_work, df_ids], axis=1)
-    df_work.drop(columns=['ids'], inplace=True)    
+    df_work.drop(columns=['ids'], inplace=True)
 
     # primary_location
     df_primary_location = pd.json_normalize(df_work['primary_location']).reset_index(drop=True)
@@ -164,36 +191,36 @@ def load_openalex_work(df_work_raw, load_datetime=None):
         errors='ignore')
 
     df_work = pd.concat([df_work, df_primary_location], axis=1)
-    df_work.drop(columns=['primary_location'], inplace=True)    
+    df_work.drop(columns=['primary_location'], inplace=True)
 
     # openacess
     df_openaccess_expanded = pd.json_normalize(df_work['open_access'])
     df_work = pd.concat([df_work, df_openaccess_expanded], axis=1)
-    df_work.drop(columns=['open_access'], inplace=True)    
+    df_work.drop(columns=['open_access'], inplace=True)
 
     # apc_list
     df_apc_list = pd.json_normalize(df_work['apc_list'])
     df_apc_list.rename(columns=lambda col: f'apc_list.{col}', inplace=True)
     df_work = pd.concat([df_work, df_apc_list], axis=1)
-    df_work.drop(columns=['apc_list'], inplace=True)    
- 
+    df_work.drop(columns=['apc_list'], inplace=True)
+
     # apc_paid
     df_apc_paid = pd.json_normalize(df_work['apc_paid'])
     df_apc_paid.rename(columns=lambda col: f'apc_paid.{col}', inplace=True)
     df_work = pd.concat([df_work, df_apc_paid], axis=1)
-    df_work.drop(columns=['apc_paid'], inplace=True)    
- 
+    df_work.drop(columns=['apc_paid'], inplace=True)
+
     # citation_normalized_percentile
     df_citation_normalized_percentile = pd.json_normalize(df_work['citation_normalized_percentile'])
     df_citation_normalized_percentile.rename(columns=lambda col: f'citation_normalized_percentile.{col}', inplace=True)
     df_work = pd.concat([df_work, df_citation_normalized_percentile], axis=1)
-    df_work.drop(columns=['citation_normalized_percentile'], inplace=True)    
+    df_work.drop(columns=['citation_normalized_percentile'], inplace=True)
 
     # cited_by_percentile_year
     df_cited_by_percentile_year = pd.json_normalize(df_work['cited_by_percentile_year'])
     df_cited_by_percentile_year.rename(columns=lambda col: f'cited_by_percentile_year.{col}', inplace=True)
     df_work = pd.concat([df_work, df_cited_by_percentile_year], axis=1)
-    df_work.drop(columns=['cited_by_percentile_year'], inplace=True)    
+    df_work.drop(columns=['cited_by_percentile_year'], inplace=True)
 
     # biblio
     df_biblio = pd.json_normalize(df_work['biblio'])
@@ -205,7 +232,7 @@ def load_openalex_work(df_work_raw, load_datetime=None):
     df_primary_topic = pd.json_normalize(df_work['primary_topic'])
     df_primary_topic.rename(columns=lambda col: f'primary_topic.{col}', inplace=True)
     df_work = pd.concat([df_work, df_primary_topic], axis=1)
-    df_work.drop(columns=['primary_topic'], inplace=True)    
+    df_work.drop(columns=['primary_topic'], inplace=True)
 
     # best_oa_location
     df_best_oa_location = pd.json_normalize(df_work['best_oa_location'])
@@ -215,9 +242,9 @@ def load_openalex_work(df_work_raw, load_datetime=None):
         'best_oa_location.source.host_organization_lineage_names',
         'best_oa_location.source.issn',
     ], inplace=True, errors='ignore')
-    
+
     df_work = pd.concat([df_work, df_best_oa_location], axis=1)
-    df_work.drop(columns=['best_oa_location'], inplace=True)    
+    df_work.drop(columns=['best_oa_location'], inplace=True)
 
     df_work = _add_openalex_loaded_metadata(df_work, load_datetime=load_datetime)
 
@@ -226,86 +253,7 @@ def load_openalex_work(df_work_raw, load_datetime=None):
 
     return df_work
 
-def load_openalex_author(df: pd.DataFrame)-> pd.DataFrame:
-    
-    df_author = df.drop(
-        columns=[
-            'display_name_alternatives', 
-            'summary_stats', 
-            'ids', 
-            'affiliations', 
-            'last_known_institutions', 
-            'topics', 
-            'topic_share', 
-            'x_concepts', 
-            'counts_by_year', 
-            'works_api_url'
-        ]
-    )
-
-    if 'parsed_longest_name' in df_author.columns:
-        df_parsed_longest_name = json_normalize(df_author['parsed_longest_name']).reset_index(drop=True)
-        df_parsed_longest_name.rename(
-            columns=lambda col: f'parsed_longest_name.{col}',
-            inplace=True,
-        )
-        df_author = pd.concat(
-            [df_author.drop(columns=['parsed_longest_name']).reset_index(drop=True), df_parsed_longest_name],
-            axis=1,
-        )
-
-    df_author = _add_openalex_extracted_metadata(df_author)
-    df_author = df_author.convert_dtypes()
-    df_author = _add_openalex_loaded_metadata(df_author)
-    
-    return df_author
-
-def load_openalex_author_institution_year(df: pd.DataFrame)-> pd.DataFrame:
-
-    # Selecciono columna con id de author y afiliación
-    df_author = _select_with_metadata(df, ['id', 'affiliations'])
-    df_author = df_author.convert_dtypes()
-
-    # Proceso columna 'affiliations'
-    df_author = df_author.explode('affiliations').reset_index(drop=True)
-    affiliation_expanded = pd.json_normalize(df_author["affiliations"])
-    affiliation_expanded = affiliation_expanded.loc[:,['institution.id','years']]
-
-    df_author2affiliation = pd.concat([df_author, affiliation_expanded], axis=1)
-    df_author2affiliation.drop(columns=["affiliations"], inplace=True)
-    df_author2affiliation = df_author2affiliation.explode('years')
-
-    df_author2affiliation.rename(columns={'institution.id':'institution_id'}, inplace=True)
-    df_author2affiliation = df_author2affiliation.convert_dtypes()
-
-    df_author2affiliation = _add_openalex_loaded_metadata(df_author2affiliation)
-    
-    return df_author2affiliation
-
-def load_openalex_author_topic(df: pd.DataFrame)-> pd.DataFrame:
-
-    df_author = _select_with_metadata(df, ['id', 'topics'])
-    df_author = df_author.convert_dtypes() 
-    
-    # proceso 'topics'
-    df_author2topic_exploded = df_author.explode('topics').reset_index(drop=True)
-    
-    df_author2topic_norm = pd.json_normalize(df_author2topic_exploded['topics'])
-    df_author2topic_norm = df_author2topic_norm.loc[:,['count','id','domain.id','field.id','subfield.id']]
-    df_author2topic_norm = df_author2topic_norm.rename(columns={'id':'id_topic'})
-
-    df_author2topic = pd.concat([df_author2topic_exploded, df_author2topic_norm], axis=1)
-    df_author2topic = df_author2topic.drop(columns=['topics'])
-
-    df_author2topic.rename(columns={'domain.id':'domain_id'}, inplace=True)
-    df_author2topic.rename(columns={'field.id':'field_id'}, inplace=True)
-    df_author2topic.rename(columns={'subfield.id':'subfield_id'}, inplace=True)
-
-    df_author2topic = _add_openalex_loaded_metadata(df_author2topic)
-
-    return df_author2topic
-
-def load_openalex_work_authorships(df_work_raw):
+def openalex_load_work_authorships(df_work_raw):
 
     df_work_raw = _add_openalex_extracted_metadata(df_work_raw)
 
@@ -374,7 +322,8 @@ def load_openalex_work_authorships(df_work_raw):
 
     return df_work2author, df_work2institution, df_author2institution
 
-def load_openalex_work_concept(df_work_raw, load_datetime=None):
+
+def openalex_load_work_concept(df_work_raw, load_datetime=None):
     df_work_raw = _add_openalex_extracted_metadata(df_work_raw)
 
     df_work = _select_with_metadata(df_work_raw, ['id', 'concepts'])
@@ -388,12 +337,13 @@ def load_openalex_work_concept(df_work_raw, load_datetime=None):
         (df_work2concepts_exploded.loc[:, ['id', *_EXTRACTED_META_COLS]], df_work2concepts_norm),
         axis=1,
     )
-    
+
     df_work2concepts = _add_openalex_loaded_metadata(df_work2concepts, load_datetime=load_datetime)
 
     return df_work2concepts
 
-def load_openalex_work_corresponding_author_ids(df_work_raw, load_datetime=None):
+
+def openalex_load_work_corresponding_author_ids(df_work_raw, load_datetime=None):
     df_work_raw = _add_openalex_extracted_metadata(df_work_raw)
 
     df_work = _select_with_metadata(df_work_raw, ['id', 'corresponding_author_ids'])
@@ -408,7 +358,8 @@ def load_openalex_work_corresponding_author_ids(df_work_raw, load_datetime=None)
 
     return df_work2corresponding_author_ids
 
-def load_openalex_work_location(df_work_raw, load_datetime=None):
+
+def openalex_load_work_location(df_work_raw, load_datetime=None):
 
     df_work_raw = _add_openalex_extracted_metadata(df_work_raw)
 
@@ -439,7 +390,8 @@ def load_openalex_work_location(df_work_raw, load_datetime=None):
 
     return df_work_location
 
-def load_openalex_work_referenced_works(df_work_raw, load_datetime=None):
+
+def openalex_load_work_referenced_works(df_work_raw, load_datetime=None):
     df_work_raw = _add_openalex_extracted_metadata(df_work_raw)
 
     df_work = _select_with_metadata(df_work_raw, ['id', 'referenced_works'])
@@ -455,18 +407,18 @@ def load_openalex_work_referenced_works(df_work_raw, load_datetime=None):
     return df_work2referenced_works
 
 
-def load_openalex_work_topics(df_work_raw, load_datetime=None):
+def openalex_load_work_topics(df_work_raw, load_datetime=None):
     df_work_raw = _add_openalex_extracted_metadata(df_work_raw)
 
     df_work = _select_with_metadata(df_work_raw, ['id', 'topics'])
     df_work = df_work.convert_dtypes()
-    
+
     # Proceso topics
     df_work2topics_exploded = df_work.explode('topics')
     df_work2topics_norm = pd.json_normalize(df_work2topics_exploded['topics'])
     df_work2topics_exploded = df_work2topics_exploded.reset_index(drop=True)
     df_work2topics_norm.rename(columns={'id':'topic_id'}, inplace=True)
-   
+
     # Creación de df con work y sus topics
     df_work2topics = pd.concat(
         (df_work2topics_exploded.loc[:, ['id', *_EXTRACTED_META_COLS]], df_work2topics_norm),
@@ -477,8 +429,88 @@ def load_openalex_work_topics(df_work_raw, load_datetime=None):
 
     return df_work2topics
 
+def openalex_load_author(df: pd.DataFrame)-> pd.DataFrame:
 
-def load_openalex_institution(df_institution_raw):
+    df_author = df.drop(
+        columns=[
+            'display_name_alternatives',
+            'summary_stats',
+            'ids',
+            'affiliations',
+            'last_known_institutions',
+            'topics',
+            'topic_share',
+            'x_concepts',
+            'counts_by_year',
+            'works_api_url'
+        ]
+    )
+
+    if 'parsed_longest_name' in df_author.columns:
+        df_parsed_longest_name = json_normalize(df_author['parsed_longest_name']).reset_index(drop=True)
+        df_parsed_longest_name.rename(
+            columns=lambda col: f'parsed_longest_name.{col}',
+            inplace=True,
+        )
+        df_author = pd.concat(
+            [df_author.drop(columns=['parsed_longest_name']).reset_index(drop=True), df_parsed_longest_name],
+            axis=1,
+        )
+
+    df_author = _add_openalex_extracted_metadata(df_author)
+    df_author = df_author.convert_dtypes()
+    df_author = _add_openalex_loaded_metadata(df_author)
+
+    return df_author
+
+
+def openalex_load_author_institution_year(df: pd.DataFrame)-> pd.DataFrame:
+
+    # Selecciono columna con id de author y afiliación
+    df_author = _select_with_metadata(df, ['id', 'affiliations'])
+    df_author = df_author.convert_dtypes()
+
+    # Proceso columna 'affiliations'
+    df_author = df_author.explode('affiliations').reset_index(drop=True)
+    affiliation_expanded = pd.json_normalize(df_author["affiliations"])
+    affiliation_expanded = affiliation_expanded.loc[:,['institution.id','years']]
+
+    df_author2affiliation = pd.concat([df_author, affiliation_expanded], axis=1)
+    df_author2affiliation.drop(columns=["affiliations"], inplace=True)
+    df_author2affiliation = df_author2affiliation.explode('years')
+
+    df_author2affiliation.rename(columns={'institution.id':'institution_id'}, inplace=True)
+    df_author2affiliation = df_author2affiliation.convert_dtypes()
+
+    df_author2affiliation = _add_openalex_loaded_metadata(df_author2affiliation)
+
+    return df_author2affiliation
+
+
+def openalex_load_author_topic(df: pd.DataFrame)-> pd.DataFrame:
+
+    df_author = _select_with_metadata(df, ['id', 'topics'])
+    df_author = df_author.convert_dtypes()
+
+    # proceso 'topics'
+    df_author2topic_exploded = df_author.explode('topics').reset_index(drop=True)
+
+    df_author2topic_norm = pd.json_normalize(df_author2topic_exploded['topics'])
+    df_author2topic_norm = df_author2topic_norm.loc[:,['count','id','domain.id','field.id','subfield.id']]
+    df_author2topic_norm = df_author2topic_norm.rename(columns={'id':'id_topic'})
+
+    df_author2topic = pd.concat([df_author2topic_exploded, df_author2topic_norm], axis=1)
+    df_author2topic = df_author2topic.drop(columns=['topics'])
+
+    df_author2topic.rename(columns={'domain.id':'domain_id'}, inplace=True)
+    df_author2topic.rename(columns={'field.id':'field_id'}, inplace=True)
+    df_author2topic.rename(columns={'subfield.id':'subfield_id'}, inplace=True)
+
+    df_author2topic = _add_openalex_loaded_metadata(df_author2topic)
+
+    return df_author2topic
+
+def openalex_load_institution(df_institution_raw):
 
     df_institution_raw = _add_openalex_extracted_metadata(df_institution_raw)
 
@@ -532,3 +564,25 @@ def load_openalex_institution(df_institution_raw):
     df_institution = df_institution.convert_dtypes()
 
     return df_institution
+
+
+def openalex_load_source(
+    df_source_raw: pd.DataFrame,
+    load_datetime=None,
+) -> pd.DataFrame:
+    """Prepara fuentes de OpenAlex conservando su payload y procedencia."""
+    df_source = _add_openalex_extracted_metadata(df_source_raw)
+    df_source = _add_openalex_loaded_metadata(
+        df_source,
+        load_datetime=load_datetime,
+    )
+    df_source = _stringify_object_columns(
+        df_source,
+        exclude_columns=[
+            "extract_datetime",
+            "_extract_datetime",
+            "extract_date",
+            "_load_datetime",
+        ],
+    )
+    return df_source.convert_dtypes()
