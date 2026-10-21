@@ -5,6 +5,7 @@ from kedro_cic.pipelines.oai_extract.nodes import (
     oai_extract_identifiers,
     oai_extract_records,
     oai_extract_records_by_identifiers,
+    oai_extract_sets,
     oai_find_missing_record_identifiers,
     oai_merge_harvested_records,
 )
@@ -72,6 +73,101 @@ def _identifiers_page(token: str | None = None) -> str:
       </ListIdentifiers>
     </OAI-PMH>
     """
+
+
+def _sets_page(
+    set_spec: str,
+    set_name: str,
+    token: str | None = None,
+) -> str:
+    token_xml = (
+        f'<resumptionToken completeListSize="2">{token}</resumptionToken>'
+        if token
+        else ""
+    )
+    return f"""
+    <OAI-PMH xmlns="http://www.openarchives.org/OAI/2.0/">
+      <ListSets>
+        <set>
+          <setSpec>{set_spec}</setSpec>
+          <setName>{set_name}</setName>
+        </set>
+        {token_xml}
+      </ListSets>
+    </OAI-PMH>
+    """
+
+
+def test_extract_sets_follows_resumption_token_and_preserves_names() -> None:
+    responses = [
+        _Response(_sets_page("com_1", "Comunidad", "opaque-token")),
+        _Response(_sets_page("col_2", "Colección")),
+    ]
+
+    with patch(
+        "kedro_cic.pipelines.oai_extract.nodes.get_oai_response",
+        side_effect=responses,
+    ) as get_response:
+        sets = oai_extract_sets(
+            base_url="https://example.edu/oai/",
+            context="request",
+            env="full",
+            source_key="example",
+            repository_identifier="example.edu",
+            institution_ror="https://ror.org/example",
+        )
+
+    full_partitions, dev_partitions = sets
+    assert dev_partitions == {}
+    assert len(full_partitions) == 1
+    partition_id, sets_frame = next(iter(full_partitions.items()))
+    assert partition_id.endswith("__example")
+    assert sets_frame[["setSpec", "setName"]].values.tolist() == [
+        ["com_1", "Comunidad"],
+        ["col_2", "Colección"],
+    ]
+    assert sets_frame["_source_key"].unique().tolist() == ["example"]
+    assert sets_frame["_repository_identifier"].unique().tolist() == [
+        "example.edu"
+    ]
+    assert sets_frame["_institution_ror"].unique().tolist() == [
+        "https://ror.org/example"
+    ]
+    assert sets_frame["_base_url"].unique().tolist() == [
+        "https://example.edu/oai"
+    ]
+    assert sets_frame["_context"].unique().tolist() == ["request"]
+    assert sets_frame["_extract_datetime"].notna().all()
+    assert get_response.call_args_list[0].args[0] == (
+        "https://example.edu/oai/request?verb=ListSets"
+    )
+    assert get_response.call_args_list[1].args[0].endswith(
+        "?verb=ListSets&resumptionToken=opaque-token"
+    )
+
+
+def test_extract_sets_stops_at_dev_page_limit() -> None:
+    with patch(
+        "kedro_cic.pipelines.oai_extract.nodes.get_oai_response",
+        return_value=_Response(_sets_page("com_1", "Comunidad", "next-token")),
+    ) as get_response:
+        sets = oai_extract_sets(
+            base_url="https://example.edu/oai",
+            context="request",
+            env="dev",
+            source_key="Example Repository",
+            repository_identifier="example.edu",
+            institution_ror="https://ror.org/example",
+            dev_page_limit=1,
+        )
+
+    full_partitions, dev_partitions = sets
+    assert full_partitions == {}
+    assert len(dev_partitions) == 1
+    partition_id, sets_frame = next(iter(dev_partitions.items()))
+    assert partition_id.endswith("__example-repository")
+    assert len(sets_frame) == 1
+    assert get_response.call_count == 1
 
 
 def test_extract_identifiers_builds_manifest_with_deleted_records() -> None:

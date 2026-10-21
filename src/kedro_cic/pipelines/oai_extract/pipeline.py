@@ -4,6 +4,7 @@ from .nodes import (
     oai_extract_identifiers,
     oai_extract_records,
     oai_extract_records_by_identifiers,
+    oai_extract_sets,
     oai_find_missing_record_identifiers,
     oai_merge_harvested_records,
 )
@@ -11,6 +12,24 @@ from .nodes import (
 
 def create_pipeline(**kwargs) -> Pipeline:
     return Pipeline([
+        Node(
+            name="oai_extract_sets",
+            func=oai_extract_sets,
+            inputs=[
+                "params:oai_extract_options.base_url",
+                "params:oai_extract_options.context",
+                "params:oai_extract_options.env",
+                "params:oai_extract_options.source_key",
+                "params:oai_extract_options.repository_identifier",
+                "params:oai_extract_options.institution_ror",
+                "params:oai_extract_options.dev_page_limit",
+                "params:oai_extract_options.page_limit",
+            ],
+            outputs=[
+                "raw/oai/sets#partitions",
+                "raw/oai/sets_dev#partitions",
+            ],
+        ),
         Node(
             name="oai_extract_identifiers",
             func=oai_extract_identifiers,

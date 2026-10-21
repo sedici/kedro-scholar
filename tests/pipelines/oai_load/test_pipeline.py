@@ -1,5 +1,9 @@
 import pandas as pd
-from kedro_cic.pipelines.oai_load.nodes import oai_load_identifiers, oai_load_records
+from kedro_cic.pipelines.oai_load.nodes import (
+    oai_load_identifiers,
+    oai_load_records,
+    oai_load_sets,
+)
 
 
 def _raw_records() -> pd.DataFrame:
@@ -87,3 +91,58 @@ def test_load_identifiers_preserves_manifest_and_provenance() -> None:
     assert sets[["record_id", "set_id"]].values.tolist() == [
         ["oai:example:1", "col_1"]
     ]
+
+
+def test_load_sets_normalizes_dates_and_preserves_directory_contract() -> None:
+    raw = pd.DataFrame(
+        {
+            "setSpec": ["com_1", "col_2", "col_2"],
+            "setName": ["Comunidad", "Nombre anterior", "Colección"],
+            "_extract_datetime": [
+                pd.Timestamp("2025-12-06T00:00:00Z"),
+                pd.Timestamp("2025-12-06T00:00:00Z"),
+                pd.Timestamp("2025-12-06T00:00:00Z"),
+            ],
+            "_source_key": ["conicet"] * 3,
+            "_repository_identifier": ["ri.conicet.gov.ar"] * 3,
+            "_institution_ror": ["https://ror.org/03cqe8w59"] * 3,
+            "_base_url": ["https://ri.conicet.gov.ar/oai"] * 3,
+            "_context": ["request"] * 3,
+        }
+    )
+
+    sets = oai_load_sets({"2025-12-06T000000000000Z__conicet": lambda: raw})
+
+    assert sets.columns.tolist() == [
+        "setSpec",
+        "setName",
+        "extract_datetime",
+        "_source_key",
+        "_repository_identifier",
+        "_institution_ror",
+        "_base_url",
+        "_context",
+        "_partition_id",
+        "load_datetime",
+    ]
+    assert sets[["setSpec", "setName"]].values.tolist() == [
+        ["com_1", "Comunidad"],
+        ["col_2", "Colección"],
+    ]
+    assert sets["_repository_identifier"].unique().tolist() == [
+        "ri.conicet.gov.ar"
+    ]
+    assert sets["_partition_id"].unique().tolist() == [
+        "2025-12-06T000000000000Z__conicet"
+    ]
+    assert sets["extract_datetime"].notna().all()
+    assert sets["load_datetime"].notna().all()
+
+
+def test_load_sets_rejects_an_empty_incremental_batch() -> None:
+    try:
+        oai_load_sets({})
+    except ValueError as error:
+        assert "no unprocessed partitions" in str(error)
+    else:
+        raise AssertionError("An empty batch must not truncate the landing table")

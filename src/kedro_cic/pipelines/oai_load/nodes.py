@@ -119,11 +119,51 @@ def oai_load_records(df_records_raw: pd.DataFrame, env: str = 'dev') -> pd.DataF
         df_record_titles, df_record_dates
 
 
-def oai_load_sets(df: pd.DataFrame) -> pd.DataFrame:
+def oai_load_sets(partitions: dict[str, object]) -> pd.DataFrame:
+    """Prepare unprocessed OAI set partitions for the relational landing schema."""
+    if not partitions:
+        raise ValueError("OAI sets have no unprocessed partitions")
 
-    df = df.copy()
-    load_dt = _pick_load_datetime(df)
-    df.dropna(inplace=True)
-    df['_load_datetime'] = load_dt
+    frames = []
+    for partition_id, partition in sorted(partitions.items()):
+        frame = partition() if callable(partition) else partition
+        if not isinstance(frame, pd.DataFrame):
+            raise TypeError(f"OAI set partition is not a DataFrame: {partition_id}")
+        frame = _normalize_extract_datetime(frame.copy())
+        frame["_partition_id"] = partition_id
+        frames.append(frame)
 
-    return df
+    result = pd.concat(frames, ignore_index=True)
+    required_columns = [
+        "setSpec",
+        "setName",
+        "extract_datetime",
+        "_source_key",
+        "_repository_identifier",
+        "_institution_ror",
+        "_base_url",
+        "_context",
+        "_partition_id",
+    ]
+    missing_columns = [
+        column for column in required_columns if column not in result.columns
+    ]
+    if missing_columns:
+        raise ValueError(f"OAI sets require columns: {missing_columns}")
+
+    load_dt = _pick_load_datetime(result)
+    result = (
+        result.loc[:, required_columns]
+        .dropna(subset=["setSpec", "setName"])
+        .drop_duplicates(
+            subset=[
+                "_repository_identifier",
+                "setSpec",
+                "extract_datetime",
+            ],
+            keep="last",
+        )
+        .reset_index(drop=True)
+    )
+    result["load_datetime"] = load_dt
+    return result

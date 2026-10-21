@@ -1,4 +1,5 @@
 import os
+import re
 import time
 import xml.etree.ElementTree as ET
 from urllib.parse import urlencode
@@ -565,54 +566,86 @@ def oai_extract_records(
     )
     return df, errors, df.head(100)
 
-def oai_extract_sets(base_url, context, env, verify=None, iteration_limit=None):
+def oai_extract_sets(
+    base_url: str,
+    context: str,
+    env: str,
+    source_key: str,
+    repository_identifier: str,
+    institution_ror: str,
+    dev_page_limit: int = 2,
+    page_limit: int | None = None,
+    verify=None,
+) -> tuple[dict[str, pd.DataFrame], dict[str, pd.DataFrame]]:
+    """Harvest and partition an OAI-PMH set directory with its provenance."""
+    if env not in {"dev", "full"}:
+        raise ValueError(f"Unsupported OAI environment: {env}")
 
-    if iteration_limit is None and env == "dev":
-        iteration_limit = 2
-
-    resumption_token = 0
-    all_sets = []
-
+    sets = []
+    resumption_token = None
     iteration_count = 0
+    iteration_limit = dev_page_limit if env == "dev" else page_limit
 
-    while True:
-
-        if iteration_limit is not None and iteration_count >= iteration_limit:
-            break
-
-        params = f'/{context}?verb=ListSets&resumptionToken=////{resumption_token}'
-        url = base_url + params
-
+    while iteration_limit is None or iteration_count < iteration_limit:
+        query = {"verb": "ListSets"}
+        if resumption_token:
+            query["resumptionToken"] = resumption_token
+        url = f"{base_url.rstrip('/')}/{context}?{urlencode(query)}"
         print(f"Consultando: {url}")
 
         response = get_oai_response(url, verify=verify)
-        if not response:
-            break
+        if response is None or not response.ok:
+            raise RuntimeError(f"No se pudo completar el directorio de sets OAI: {url}")
 
-        xml_content = response.text
-        root = ET.fromstring(xml_content)
-        ns = {'oai': 'http://www.openarchives.org/OAI/2.0/'}
+        try:
+            root = ET.fromstring(response.text)
+        except ET.ParseError as error:
+            raise RuntimeError(f"Respuesta XML inválida para: {url}") from error
 
-        sets_data = []
-        for set_elem in root.findall('.//oai:set', ns):
-            set_spec = set_elem.find('oai:setSpec', ns).text if set_elem.find('oai:setSpec', ns) is not None else None
-            set_name = set_elem.find('oai:setName', ns).text if set_elem.find('oai:setName', ns) is not None else None
-            sets_data.append({'setSpec': set_spec, 'setName': set_name})
+        for set_element in root.findall(".//oai:set", OAI_NAMESPACES):
+            set_spec = set_element.find("oai:setSpec", OAI_NAMESPACES)
+            set_name = set_element.find("oai:setName", OAI_NAMESPACES)
+            sets.append(
+                {
+                    "setSpec": set_spec.text if set_spec is not None else None,
+                    "setName": set_name.text if set_name is not None else None,
+                }
+            )
 
-        if not sets_data:
-            print("No se encontraron más sets.")
-            break
-
-        all_sets.extend(sets_data)
-        resumption_token += 100  # avanzar manualmente
         iteration_count += 1
+        token_element = root.find(".//oai:resumptionToken", OAI_NAMESPACES)
+        resumption_token = (
+            token_element.text if token_element is not None else None
+        )
+        log_oai_progress(token_element, len(sets))
+        if not resumption_token:
+            break
 
-    df_sets = pd.DataFrame(all_sets)
+    result = (
+        pd.DataFrame(sets, columns=["setSpec", "setName"])
+        .dropna(subset=["setSpec"])
+        .drop_duplicates(subset=["setSpec"], keep="last")
+        .reset_index(drop=True)
+    )
+    extract_datetime = pd.Timestamp.now(tz="UTC")
+    result["_source_key"] = source_key
+    result["_repository_identifier"] = repository_identifier
+    result["_institution_ror"] = institution_ror
+    result["_base_url"] = base_url.rstrip("/")
+    result["_context"] = context
+    result["_extract_datetime"] = extract_datetime
 
-    timestamp = pd.Timestamp.now(tz="UTC").normalize()
-    df_sets['_extract_datetime'] = timestamp
-
-    return df_sets
+    partition_source = re.sub(
+        r"[^a-z0-9._-]+", "-", source_key.strip().lower()
+    ).strip("-")
+    if not partition_source:
+        raise ValueError("OAI source_key must contain a partition-safe character")
+    partition_id = (
+        f"{extract_datetime.strftime('%Y-%m-%dT%H%M%S%fZ')}"
+        f"__{partition_source}"
+    )
+    partition = {partition_id: result}
+    return (partition, {}) if env == "full" else ({}, partition)
 
 def oai_intermediate_sets(df_sets):
     

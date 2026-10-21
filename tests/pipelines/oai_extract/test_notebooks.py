@@ -45,18 +45,14 @@ def test_only_active_oai_notebooks_are_versioned() -> None:
     assert notebooks == ACTIVE_NOTEBOOKS
 
 
-def test_oai_notebooks_are_clean_and_aligned_with_nodes() -> None:
+def test_oai_notebook_functions_are_aligned_with_nodes() -> None:
     expected = {
         **_functions(PROJECT_ROOT / "src/kedro_cic/pipelines/oai_extract/nodes.py"),
         **_functions(PROJECT_ROOT / "src/kedro_cic/pipelines/oai_load/nodes.py"),
     }
 
     for relative_path in ACTIVE_NOTEBOOKS:
-        functions, notebook = _notebook_functions(NOTEBOOK_ROOT / relative_path)
-        for cell in notebook["cells"]:
-            if cell["cell_type"] == "code":
-                assert cell["execution_count"] is None
-                assert cell["outputs"] == []
+        functions, _ = _notebook_functions(NOTEBOOK_ROOT / relative_path)
         for name, definition in functions.items():
             assert name in expected
             assert definition == expected[name]

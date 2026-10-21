@@ -71,6 +71,36 @@
     kedro-viz:
       layer: raw
 
+"raw/oai/sets#partitions":
+  type: partitions.PartitionedDataset
+  path: data/01_raw/oai/sets/full
+  filename_suffix: ".parquet"
+  dataset:
+    type: pandas.ParquetDataset
+  metadata:
+    kedro-viz:
+      layer: raw
+
+"raw/oai/sets#incremental":
+  type: partitions.IncrementalDataset
+  path: data/01_raw/oai/sets/full
+  filename_suffix: ".parquet"
+  dataset:
+    type: pandas.ParquetDataset
+  metadata:
+    kedro-viz:
+      layer: raw
+
+"raw/oai/sets_dev#partitions":
+  type: partitions.PartitionedDataset
+  path: data/01_raw/oai/sets/dev
+  filename_suffix: ".parquet"
+  dataset:
+    type: pandas.ParquetDataset
+  metadata:
+    kedro-viz:
+      layer: raw
+
 "raw/{source}/{entity}":
   type: pandas.CSVDataset
   filepath: "data/01_raw/{source}/{entity}.csv"

@@ -11,9 +11,10 @@ encabezados OAI y los metadatos Dublin Core expuestos por el repositorio. No
 descarga bitstreams, archivos PDF ni metadatos internos que el proveedor OAI
 no publique.
 
-El área `data/01_raw/oai/` es temporal: una nueva ejecución reemplaza el
-snapshot anterior. La identificación de la fuente viaja en las columnas de
-procedencia y la historización corresponde al data warehouse.
+Los registros y manifiestos de `data/01_raw/oai/` conservan actualmente el
+último snapshot. El directorio de sets es la primera entidad migrada a
+particiones Parquet inmutables; la historización relacional continúa en el
+data warehouse.
 
 ## Configuración de una fuente
 
@@ -120,6 +121,31 @@ El pipeline realiza estos pasos:
 | `record_errors.parquet` | Identificadores que no pudieron recuperarse individualmente. |
 | `*_dev.csv` | Muestras legibles para inspección manual. |
 
+El directorio de sets se guarda por extracción y fuente:
+
+```text
+data/01_raw/oai/sets/
+├── full/
+│   └── 2025-12-06T000000000000Z__conicet.parquet
+└── dev/
+    └── 2026-10-21T014107612298Z__sedici.parquet
+```
+
+`full` contiene cosechas completas aptas para carga; `dev` conserva muestras
+acotadas y no debe alimentar el procesamiento incremental. La fecha forma
+parte del identificador de la partición, no del catálogo. Cada partición de
+sets contiene `setSpec`, `setName`, `_source_key`,
+`_repository_identifier`, `_institution_ror`, `_base_url`, `_context` y
+`_extract_datetime`. La identidad lógica de un set combina
+`_repository_identifier` y `setSpec`.
+
+El catálogo expone `raw/oai/sets#partitions` para consultar todo el histórico
+completo y `raw/oai/sets#incremental` para consumir solamente particiones
+posteriores al checkpoint. `oai_load_sets` combina esas particiones, conserva
+su procedencia y confirma el checkpoint únicamente después de escribir el
+lote landing. Si no hay particiones pendientes, falla antes de escribir para
+evitar truncar accidentalmente `ldg_oai.sets`.
+
 Todos se guardan bajo `data/01_raw/oai/` y no deben versionarse.
 
 Los datasets principales incorporan las columnas `_source_key`,
@@ -184,10 +210,11 @@ procedencia. La historización comienza cuando el proyecto `dbt-scholar`
 transforma este batch desde `models/01_ldg/oai/` y lo incorpora al Data Vault
 de `models/02_dv/oai/`.
 
-Las 14 tablas entregadas son:
+Las 17 tablas entregadas son:
 
 | Tabla `ldg_oai` | Granularidad y función |
 | --- | --- |
+| `sets` | Una fila por set, repositorio y extracción procesada. |
 | `identifiers` | Una fila por encabezado OAI; incluye activos y eliminados. |
 | `map_identifier_set` | Una fila por relación entre identificador y set. |
 | `records` | Una fila por registro activo recuperado. |
@@ -202,6 +229,8 @@ Las 14 tablas entregadas son:
 | `map_record_right` | Una fila por declaración de derechos. |
 | `map_record_format` | Una fila por formato. |
 | `map_record_set` | Una fila por relación entre registro y set. |
+| `map_record_title` | Una fila por título publicado en Dublin Core. |
+| `map_record_date` | Una fila por fecha publicada en Dublin Core. |
 
 Columnas que forman parte del contrato:
 
@@ -223,6 +252,11 @@ El orden operativo obligatorio es:
 3. cargar el batch en `ldg_oai` con `oai_load`;
 4. ejecutar y validar los modelos OAI de `dbt-scholar` hasta el Data Vault;
 5. recién entonces cosechar otra fuente o reemplazar raw y landing.
+
+El checkpoint de sets señala que la partición ya fue depositada en
+PostgreSQL, no que dbt terminó. Si dbt falla, debe reintentarse desde el lote
+que permanece en `ldg_oai.sets`; no se debe volver a ejecutar la carga Kedro
+ni avanzar a otra fuente hasta completar ese procesamiento.
 
 No debe iniciarse el paso 5 solamente porque `oai_load` terminó: primero hay
 que comprobar que dbt incorporó el batch al Data Vault. Además, como las 14

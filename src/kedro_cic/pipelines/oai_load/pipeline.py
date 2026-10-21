@@ -1,7 +1,9 @@
 from kedro.pipeline import Node, Pipeline
+
 from .nodes import (
     oai_load_identifiers,
     oai_load_records,
+    oai_load_sets,
 )
 
 
@@ -9,14 +11,21 @@ def create_pipeline(**kwargs) -> Pipeline:
     return Pipeline(
         [
             Node(
+                name="oai_load_sets",
+                func=oai_load_sets,
+                inputs="raw/oai/sets#incremental",
+                outputs="ldg/oai/sets",
+                confirms="raw/oai/sets#incremental",
+            ),
+            Node(
                 name="oai_load_identifiers",
                 func=oai_load_identifiers,
                 inputs="raw/oai/identifiers#parquet",
-            outputs=[
-                "ldg/oai/identifiers",
-                "ldg/oai/map_identifier_set",
-            ],
-        ),
+                outputs=[
+                    "ldg/oai/identifiers",
+                    "ldg/oai/map_identifier_set",
+                ],
+            ),
             Node(
                 name="oai_load_records",
                 func=oai_load_records,
