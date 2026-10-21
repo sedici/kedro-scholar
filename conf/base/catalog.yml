@@ -288,3 +288,11 @@
   load_args:
     schema: "dv_{source}"
   credentials: dw
+
+# Generic read-only access to relations materialized in the data warehouse.
+# Example: dw_read/dm_conicet/fct_conicet_publication resolves to
+# SELECT * FROM "dm_conicet"."fct_conicet_publication".
+"dw_read/{schema}/{table}":
+  type: pandas.SQLQueryDataset
+  sql: SELECT * FROM "{schema}"."{table}"
+  credentials: dw
