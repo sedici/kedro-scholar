@@ -278,7 +278,7 @@ def openaire_load_researchproduct_pids(df: pd.DataFrame)-> pd.DataFrame:
     df = _add_openaire_extracted_metadata(df)
     
     df_research_pid = df.loc[:,['id','pids', *_EXTRACTED_META_COLS]]
-    df_research_pid.dropna(inplace=True)
+    df_research_pid.dropna(subset=["pids"], inplace=True)
     
     df_research_pid = df_research_pid.explode('pids').reset_index(drop=True)
 
