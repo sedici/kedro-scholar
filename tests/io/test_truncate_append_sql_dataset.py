@@ -195,3 +195,19 @@ def test_catalog_uses_custom_dataset_for_landing_tables():
     assert dataset_config["truncate"] is True
     assert dataset_config["truncate_cascade"] is False
 
+
+def test_catalog_preserves_nullable_dspacedb5_source_types():
+    config_loader = OmegaConfigLoader(
+        conf_source=str(Path.cwd() / "conf"),
+        base_env="base",
+        default_run_env="local",
+    )
+
+    catalog_config = config_loader["catalog"]
+    dataset_config = catalog_config["dspacedb5/public/{table}"]
+
+    assert dataset_config["load_args"] == {
+        "schema": "public",
+        "dtype_backend": "numpy_nullable",
+    }
+

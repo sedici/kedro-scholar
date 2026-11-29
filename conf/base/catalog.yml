@@ -14,6 +14,7 @@
   table_name: "{table}"
   load_args:
     schema: "public"
+    dtype_backend: "numpy_nullable"
   credentials: "dspacedb5"
 
 "raw/oai/sets#partitions":
