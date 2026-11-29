@@ -1,0 +1,6 @@
+dspacedb5_extract_options:
+  env: dev
+  source_label: sedici
+  base_url: sedici.unlp.edu.ar
+  institution_ror: https://ror.org/01tjs6929
+  source_schema: public

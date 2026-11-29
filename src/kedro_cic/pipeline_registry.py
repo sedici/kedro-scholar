@@ -3,6 +3,9 @@ from typing import Dict
 
 from kedro.pipeline import Pipeline
 
+from kedro_cic.pipelines.dspacedb5_extract import (
+    create_pipeline as create_dspacedb5_extract,
+)
 from kedro_cic.pipelines.googlescholar_profile_load import (
     create_pipeline as create_googlescholar_profile_load,
 )
@@ -54,6 +57,9 @@ def register_pipelines() -> Dict[str, Pipeline]:
         "webometrics_ranking_extract": create_webometrics_ranking_extract(),
         "webometrics_ranking_load": create_webometrics_ranking_load(),
         "webometrics_university_extract": create_webometrics_university_extract(),
+        "dspacedb5_extract": create_dspacedb5_extract(),
     }
-    pipelines["__default__"] = sum(pipelines.values())
+    pipelines["__default__"] = sum(
+        pipeline for name, pipeline in pipelines.items() if name != "dspacedb5_extract"
+    )
     return pipelines
