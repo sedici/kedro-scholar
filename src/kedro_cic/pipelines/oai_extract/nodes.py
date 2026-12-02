@@ -233,75 +233,6 @@ def oai_extract_identifiers(
     manifest["_metadata_prefix"] = metadata_prefix
     return manifest, manifest.head(100)
 
-def oai_extract_identifiers_by_sets(base_url: str, context: str, env: str, df_set: pd.DataFrame, iteration_limit = 1, verify=None) -> pd.DataFrame:
-    records = []
-    if env == "dev": iteration_limit = 2 
-
-    col_ids = df_set.loc[:, "setSpec"].tolist()
-
-    for set_id in col_ids:
-        iteration_count = 0
-        resumption_token = f'oai_dc///{set_id}/0'
-
-        while True:
-            if iteration_count >= iteration_limit:
-                break
-
-            params = f'/{context}?verb=ListIdentifiers&resumptionToken={resumption_token}'
-            url = base_url + params
-
-            print(f"Consultando: {url}")
-
-            response = get_oai_response(url, verify=verify)
-            if not response or not response.ok:
-                print(f"Error al consultar: {url}")
-                break
-            
-            iteration_count += 1
-
-            xml_content = response.text
-
-            root = ET.fromstring(xml_content)
-            ns = { 'oai': 'http://www.openarchives.org/OAI/2.0/' }
-        
-            record_nodes = root.findall('.//oai:header', ns)
-
-            if not record_nodes:
-                print("No se encontraron más registros.")
-                break
-
-            for record in record_nodes:
-                
-                # Valores simples
-                record_id = record.find('.//oai:identifier', ns)
-                record_datestamp = record.find('.//oai:datestamp', ns)
-                
-                # Multivaluados
-                setspec = [e.text for e in record.findall('.//oai:setSpec', ns)]
-
-                records.append({
-                    'record_id': record_id.text if record_id is not None else None,
-                    'datestamp': record_datestamp.text if record_datestamp is not None else None,
-                    'set_id': setspec,
-                })
-
-            token_elem = root.find('.//oai:resumptionToken', ns)
-            if token_elem is not None:
-                complete_list_size = int(token_elem.get('completeListSize'))
-                resumption_token = token_elem.text
-
-            # guarda el tamaño en el df de sets
-            df_set.loc[df_set["setSpec"] == set_id, "completeListSize"] = (
-                int(complete_list_size) if complete_list_size is not None else None
-            )
-          
-    df = pd.DataFrame(records)
-
-    timestamp = pd.Timestamp.now(tz="UTC").normalize()
-    df['_extract_datetime'] = timestamp
-
-    return df, df_set, df.head(100)
-
 OAI_NAMESPACES = {
     "oai": "http://www.openarchives.org/OAI/2.0/",
     "dc": "http://purl.org/dc/elements/1.1/",
@@ -711,20 +642,3 @@ def oai_extract_sets(
     )
     partition = {partition_id: result}
     return (partition, {}) if env == "full" else ({}, partition)
-
-def oai_intermediate_sets(df_sets):
-    
-    df_sets["is_col_set"] = df_sets["setSpec"].str.startswith("col_")
-    df_sets["is_com_set"] = df_sets["setSpec"].str.startswith("com_")
-
-    return df_sets
-
-def oai_filter_col(df_sets, env):
-    
-    col_filter = df_sets["is_col_set"] == True
-    df_col = df_sets[col_filter]#.loc[:, "setSpec"]
-
-    if env == "dev":
-        df_col = df_col.head(2)
-    
-    return df_col
