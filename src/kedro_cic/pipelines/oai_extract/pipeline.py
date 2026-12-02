@@ -24,6 +24,7 @@ def create_pipeline(**kwargs) -> Pipeline:
                 "params:oai_extract_options.institution_ror",
                 "params:oai_extract_options.dev_page_limit",
                 "params:oai_extract_options.page_limit",
+                "params:oai_extract_options.allow_legacy_tls_ciphers",
             ],
             outputs=[
                 "raw/oai/sets#partitions",
@@ -41,12 +42,17 @@ def create_pipeline(**kwargs) -> Pipeline:
                 "params:oai_extract_options.repository_identifier",
                 "params:oai_extract_options.institution_ror",
                 "params:oai_extract_options.metadata_prefix",
+                "params:oai_extract_options.set_id",
                 "params:oai_extract_options.dev_page_limit",
                 "params:oai_extract_options.initial_resumption_token",
                 "params:oai_extract_options.page_limit",
                 "params:oai_extract_options.date_windows",
+                "params:oai_extract_options.allow_legacy_tls_ciphers",
             ],
-            outputs=["raw/oai/identifiers#parquet", "raw/oai/identifiers_dev"],
+            outputs=[
+                "raw/oai/identifiers#parquet",
+                "raw/oai/identifiers_dev#parquet",
+            ],
         ),
         Node(
             name="oai_extract_records",
@@ -59,10 +65,12 @@ def create_pipeline(**kwargs) -> Pipeline:
                 "params:oai_extract_options.repository_identifier",
                 "params:oai_extract_options.institution_ror",
                 "params:oai_extract_options.metadata_prefix",
+                "params:oai_extract_options.set_id",
                 "params:oai_extract_options.dev_page_limit",
                 "params:oai_extract_options.initial_resumption_token",
                 "params:oai_extract_options.page_limit",
                 "params:oai_extract_options.date_windows",
+                "params:oai_extract_options.allow_legacy_tls_ciphers",
             ],
             outputs=[
                 "memory/oai/records_bulk",
@@ -94,11 +102,12 @@ def create_pipeline(**kwargs) -> Pipeline:
                 "params:oai_extract_options.metadata_prefix",
                 "params:oai_extract_options.dev_identifier_limit",
                 "params:oai_extract_options.identifier_limit",
+                "params:oai_extract_options.allow_legacy_tls_ciphers",
             ],
             outputs=[
                 "raw/oai/records_recovered#parquet",
                 "raw/oai/record_errors#parquet",
-                "raw/oai/records_recovered_dev",
+                "raw/oai/records_recovered_dev#parquet",
             ],
         ),
         Node(
@@ -108,6 +117,6 @@ def create_pipeline(**kwargs) -> Pipeline:
                 "memory/oai/records_bulk",
                 "raw/oai/records_recovered#parquet",
             ],
-            outputs=["raw/oai/records#parquet", "raw/oai/records_dev"],
+            outputs=["raw/oai/records#parquet", "raw/oai/records_dev#parquet"],
         ),
     ], tags="oai_extract")

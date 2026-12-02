@@ -1,5 +1,6 @@
 import os
 import re
+import ssl
 import time
 import xml.etree.ElementTree as ET
 from urllib.parse import urlencode
@@ -7,7 +8,43 @@ from urllib.parse import urlencode
 import certifi
 import pandas as pd
 import requests
+from requests.adapters import HTTPAdapter
 from requests.packages.urllib3.exceptions import InsecureRequestWarning
+
+
+class _SSLContextAdapter(HTTPAdapter):
+    """Use an explicit SSL context for direct HTTPS connection pools."""
+
+    def __init__(self, ssl_context: ssl.SSLContext, **kwargs):
+        self.ssl_context = ssl_context
+        super().__init__(**kwargs)
+
+    def init_poolmanager(self, connections, maxsize, block=False, **pool_kwargs):
+        pool_kwargs["ssl_context"] = self.ssl_context
+        return super().init_poolmanager(
+            connections,
+            maxsize,
+            block=block,
+            **pool_kwargs,
+        )
+
+
+def create_oai_http_session(
+    allow_legacy_tls_ciphers: bool = False,
+) -> requests.Session:
+    """Create a reusable OAI HTTP session, optionally allowing one legacy cipher.
+
+    Certificate and hostname validation remain enabled. The compatibility mode
+    only adds the TLS 1.2 cipher required by known legacy OAI gateways.
+    """
+    session = requests.Session()
+    if not allow_legacy_tls_ciphers:
+        return session
+
+    ssl_context = ssl.create_default_context(cafile=certifi.where())
+    ssl_context.set_ciphers("ECDHE-RSA-AES256-SHA:@SECLEVEL=1")
+    session.mount("https://", _SSLContextAdapter(ssl_context))
+    return session
 
 
 def get_oai_response(
@@ -17,6 +54,7 @@ def get_oai_response(
     backoff_factor=1.0,
     min_interval=0.0,
     timeout=30.0,
+    session=None,
 ):
 
     # Usa el bundle de certifi para evitar errores de certificado en requests
@@ -36,7 +74,8 @@ def get_oai_response(
         response = None
         error = None
         try:
-            response = requests.get(base_url, verify=verify_param, timeout=timeout)
+            http = session or requests
+            response = http.get(base_url, verify=verify_param, timeout=timeout)
         except requests.RequestException as exc:
             error = exc
         elapsed_time = time.time() - start_time
@@ -77,6 +116,16 @@ def log_oai_progress(token_elem, total_processed: int):
         pass
 
 
+def normalize_oai_set_id(set_id: str | None) -> str | None:
+    """Normalize an optional OAI setSpec and reject empty configured values."""
+    if set_id is None:
+        return None
+    normalized = set_id.strip()
+    if not normalized:
+        raise ValueError("set_id must be null or a non-empty OAI setSpec")
+    return normalized
+
+
 def oai_extract_identifiers(
     base_url: str,
     context: str,
@@ -85,16 +134,20 @@ def oai_extract_identifiers(
     repository_identifier: str,
     institution_ror: str,
     metadata_prefix: str = "oai_dc",
+    set_id: str | None = None,
     dev_page_limit: int = 2,
     initial_resumption_token: str | None = None,
     page_limit: int | None = None,
     date_windows: list[dict[str, str]] | None = None,
+    allow_legacy_tls_ciphers: bool = False,
     verify=None,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Build a manifest, optionally harvesting independent date windows."""
     if env not in {"dev", "full"}:
         raise ValueError(f"Unsupported OAI environment: {env}")
     identifiers = []
+    session = create_oai_http_session(allow_legacy_tls_ciphers)
+    set_id = normalize_oai_set_id(set_id)
     iteration_limit = dev_page_limit if env == "dev" else page_limit
     windows = date_windows or [{}]
     if initial_resumption_token and len(windows) > 1:
@@ -122,10 +175,12 @@ def oai_extract_identifiers(
                     "metadataPrefix": metadata_prefix,
                     **window,
                 }
+                if set_id is not None:
+                    query["set"] = set_id
             url = f"{base_url.rstrip('/')}/{context}?{urlencode(query)}"
             print(f"Consultando: {url}")
 
-            response = get_oai_response(url, verify=verify)
+            response = get_oai_response(url, session=session, verify=verify)
             if response is None or not response.ok:
                 raise RuntimeError(f"No se pudo completar el manifiesto OAI: {url}")
 
@@ -339,6 +394,7 @@ def oai_extract_records_by_identifiers(
     metadata_prefix: str = "oai_dc",
     dev_identifier_limit: int = 2,
     identifier_limit: int | None = None,
+    allow_legacy_tls_ciphers: bool = False,
     verify=None,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """Recover selected records with GetRecord and audit every failure."""
@@ -346,6 +402,7 @@ def oai_extract_records_by_identifiers(
         raise ValueError(f"Unsupported OAI environment: {env}")
     records = []
     errors = []
+    session = create_oai_http_session(allow_legacy_tls_ciphers)
     ids_limit = dev_identifier_limit if env == "dev" else identifier_limit
     ids = df_ids.head(ids_limit).loc[:, "record_id"].dropna().tolist()
 
@@ -361,7 +418,7 @@ def oai_extract_records_by_identifiers(
 
         print(f"Consultando: {url}")
 
-        response = get_oai_response(url, verify=verify)
+        response = get_oai_response(url, session=session, verify=verify)
         if response is None or not response.ok:
             errors.append(
                 {"record_id": record_id, "error_type": "request_failed", "url": url}
@@ -456,10 +513,12 @@ def oai_extract_records(
     repository_identifier: str,
     institution_ror: str,
     metadata_prefix: str = "oai_dc",
+    set_id: str | None = None,
     dev_page_limit: int = 2,
     initial_resumption_token: str | None = None,
     page_limit: int | None = None,
     date_windows: list[dict[str, str]] | None = None,
+    allow_legacy_tls_ciphers: bool = False,
     verify=None,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     if env not in {"dev", "full"}:
@@ -471,6 +530,8 @@ def oai_extract_records(
 
     records = []
     page_errors = []
+    session = create_oai_http_session(allow_legacy_tls_ciphers)
+    set_id = normalize_oai_set_id(set_id)
 
     iteration_limit = dev_page_limit if env == "dev" else page_limit
     windows = date_windows or [{}]
@@ -496,9 +557,11 @@ def oai_extract_records(
                     "metadataPrefix": metadata_prefix,
                     **window,
                 }
+                if set_id is not None:
+                    query["set"] = set_id
             url = f"{base_url.rstrip('/')}/{context}?{urlencode(query)}"
             print(f"Consultando: {url}")
-            response = get_oai_response(url, verify=verify)
+            response = get_oai_response(url, session=session, verify=verify)
             iteration_count += 1
 
             if response is None or not response.ok:
@@ -575,6 +638,7 @@ def oai_extract_sets(
     institution_ror: str,
     dev_page_limit: int = 2,
     page_limit: int | None = None,
+    allow_legacy_tls_ciphers: bool = False,
     verify=None,
 ) -> tuple[dict[str, pd.DataFrame], dict[str, pd.DataFrame]]:
     """Harvest and partition an OAI-PMH set directory with its provenance."""
@@ -582,6 +646,7 @@ def oai_extract_sets(
         raise ValueError(f"Unsupported OAI environment: {env}")
 
     sets = []
+    session = create_oai_http_session(allow_legacy_tls_ciphers)
     resumption_token = None
     iteration_count = 0
     iteration_limit = dev_page_limit if env == "dev" else page_limit
@@ -593,7 +658,7 @@ def oai_extract_sets(
         url = f"{base_url.rstrip('/')}/{context}?{urlencode(query)}"
         print(f"Consultando: {url}")
 
-        response = get_oai_response(url, verify=verify)
+        response = get_oai_response(url, session=session, verify=verify)
         if response is None or not response.ok:
             raise RuntimeError(f"No se pudo completar el directorio de sets OAI: {url}")
 

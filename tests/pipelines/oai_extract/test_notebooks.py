@@ -10,6 +10,20 @@ ACTIVE_NOTEBOOKS = {
     "oai_load.ipynb",
 }
 
+EVIDENCE_NOTEBOOKS = {
+    "oai_extract.ipynb",
+    "oai_load.ipynb",
+}
+
+SENSITIVE_OUTPUT_PATTERNS = (
+    "password",
+    "passwd",
+    "api_key",
+    "access_token",
+    "postgresql://",
+    "mysql://",
+)
+
 
 def _functions(path: Path) -> dict[str, str]:
     tree = ast.parse(path.read_text())
@@ -62,7 +76,29 @@ def test_pipeline_notebooks_are_safe_in_memory_validations() -> None:
     extract_source = (NOTEBOOK_ROOT / "oai_extract.ipynb").read_text()
     load_source = (NOTEBOOK_ROOT / "oai_load.ipynb").read_text()
 
-    assert "solo puede ejecutarse con env=dev" in extract_source
-    assert "solo puede ejecutarse con env=dev" in load_source
+    assert "oai_extract_options.env=dev" in extract_source
+    assert "requires env=dev" in load_source
     assert "catalog.save" not in extract_source
     assert "catalog.save" not in load_source
+
+
+def test_executable_oai_notebooks_preserve_bounded_successful_evidence() -> None:
+    for relative_path in EVIDENCE_NOTEBOOKS:
+        path = NOTEBOOK_ROOT / relative_path
+        notebook = json.loads(path.read_text())
+        code_cells = [
+            cell for cell in notebook["cells"] if cell["cell_type"] == "code"
+        ]
+        outputs = [
+            output for cell in code_cells for output in cell.get("outputs", [])
+        ]
+
+        assert path.stat().st_size < 1_000_000
+        assert any(cell.get("execution_count") is not None for cell in code_cells)
+        assert outputs
+        assert all(output.get("output_type") != "error" for output in outputs)
+        serialized_outputs = json.dumps(outputs).lower()
+        assert all(
+            pattern not in serialized_outputs
+            for pattern in SENSITIVE_OUTPUT_PATTERNS
+        )

@@ -10,6 +10,8 @@ oai_extract_options:
     repository_identifier: sedici.unlp.edu.ar
     institution_ror: https://ror.org/01tjs6929
     metadata_prefix: oai_dc
+    set_id: null
+    allow_legacy_tls_ciphers: false
     dev_page_limit: 2
     dev_identifier_limit: 2
     identifier_limit: null

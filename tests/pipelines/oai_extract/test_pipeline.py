@@ -2,6 +2,8 @@ from unittest.mock import patch
 
 import pandas as pd
 from kedro_cic.pipelines.oai_extract.nodes import (
+    _SSLContextAdapter,
+    create_oai_http_session,
     oai_extract_identifiers,
     oai_extract_records,
     oai_extract_records_by_identifiers,
@@ -9,6 +11,18 @@ from kedro_cic.pipelines.oai_extract.nodes import (
     oai_find_missing_record_identifiers,
     oai_merge_harvested_records,
 )
+
+
+def test_oai_http_session_uses_secure_defaults_unless_compatibility_is_enabled():
+    default_session = create_oai_http_session()
+    compatibility_session = create_oai_http_session(
+        allow_legacy_tls_ciphers=True
+    )
+
+    assert not isinstance(default_session.adapters["https://"], _SSLContextAdapter)
+    assert isinstance(
+        compatibility_session.adapters["https://"], _SSLContextAdapter
+    )
 
 
 class _Response:
@@ -210,6 +224,23 @@ def test_extract_rejects_unknown_environment() -> None:
         raise AssertionError("Un entorno desconocido debía fallar")
 
 
+def test_extract_identifiers_rejects_empty_set_id() -> None:
+    try:
+        oai_extract_identifiers(
+            base_url="https://example.edu/oai",
+            context="request",
+            env="dev",
+            source_key="example",
+            repository_identifier="example.edu",
+            institution_ror="https://ror.org/example",
+            set_id="   ",
+        )
+    except ValueError as error:
+        assert "set_id" in str(error)
+    else:
+        raise AssertionError("Un set_id vacío debía fallar")
+
+
 def test_extract_identifiers_combines_and_deduplicates_date_windows() -> None:
     with patch(
         "kedro_cic.pipelines.oai_extract.nodes.get_oai_response",
@@ -232,6 +263,35 @@ def test_extract_identifiers_combines_and_deduplicates_date_windows() -> None:
     assert len(manifest) == 2
     assert "from=2025-01-01&until=2025-12-31" in (
         get_response.call_args_list[0].args[0]
+    )
+
+
+def test_extract_identifiers_applies_set_only_before_resumption_token() -> None:
+    responses = [
+        _Response(_identifiers_page("opaque-token")),
+        _Response(_identifiers_page()),
+    ]
+
+    with patch(
+        "kedro_cic.pipelines.oai_extract.nodes.get_oai_response",
+        side_effect=responses,
+    ) as get_response:
+        oai_extract_identifiers(
+            base_url="https://example.edu/oai",
+            context="request",
+            env="full",
+            source_key="example",
+            repository_identifier="example.edu",
+            institution_ror="https://ror.org/example",
+            set_id="com_10915_51",
+        )
+
+    assert get_response.call_args_list[0].args[0] == (
+        "https://example.edu/oai/request"
+        "?verb=ListIdentifiers&metadataPrefix=oai_dc&set=com_10915_51"
+    )
+    assert get_response.call_args_list[1].args[0].endswith(
+        "?verb=ListIdentifiers&resumptionToken=opaque-token"
     )
 
 
@@ -282,6 +342,35 @@ def test_extract_records_uses_dev_limit_and_adds_provenance() -> None:
     ]
     assert records.loc[0, "dates"] == ["2025", "2021-03-04"]
     assert records.loc[0, "date_issued"] == "2025"
+
+
+def test_extract_records_applies_set_only_before_resumption_token() -> None:
+    responses = [
+        _Response(_page("oai:example:1", "opaque-token")),
+        _Response(_page("oai:example:2")),
+    ]
+
+    with patch(
+        "kedro_cic.pipelines.oai_extract.nodes.get_oai_response",
+        side_effect=responses,
+    ) as get_response:
+        oai_extract_records(
+            base_url="https://example.edu/oai",
+            context="request",
+            env="full",
+            source_key="example",
+            repository_identifier="example.edu",
+            institution_ror="https://ror.org/example",
+            set_id="com_10915_51",
+        )
+
+    assert get_response.call_args_list[0].args[0] == (
+        "https://example.edu/oai/request"
+        "?verb=ListRecords&metadataPrefix=oai_dc&set=com_10915_51"
+    )
+    assert get_response.call_args_list[1].args[0].endswith(
+        "?verb=ListRecords&resumptionToken=opaque-token"
+    )
 
 
 def test_finds_only_active_identifiers_missing_from_bulk_records() -> None:

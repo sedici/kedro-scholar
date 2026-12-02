@@ -30,6 +30,7 @@ oai_extract_options:
   repository_identifier: repositorio.example.edu
   institution_ror: https://ror.org/000000000
   metadata_prefix: oai_dc
+  set_id: null
   env: dev
 ```
 
@@ -47,6 +48,11 @@ Parámetros de control:
   `dev`.
 - `identifier_limit`: límite de recuperaciones fuera de `dev`; `null` intenta
   todos los faltantes.
+- `set_id`: `setSpec` opcional para limitar `ListIdentifiers` y `ListRecords` a
+  un conjunto del repositorio. `null` cosecha el alcance completo del endpoint.
+- `allow_legacy_tls_ciphers`: habilita de forma explícita compatibilidad con
+  gateways OAI que solo ofrecen cifrados TLS antiguos. Su valor predeterminado
+  es `false` y no desactiva la validación de certificados.
 - `initial_resumption_token`: permite reanudar manualmente una cosecha sin
   ventanas múltiples.
 - `date_windows`: divide la consulta en intervalos independientes.
@@ -63,6 +69,19 @@ oai_extract_options:
       until: '2025-12-31'
     - from: '2026-01-01'
       until: '2026-12-31'
+```
+
+El filtro por set puede combinarse con ventanas temporales. Sólo se envía en
+la primera solicitud de cada ventana; las páginas siguientes utilizan el
+`resumptionToken` opaco entregado por el proveedor.
+
+Por ejemplo, para cosechar únicamente las publicaciones ubicadas bajo la
+comunidad raíz de revistas de SEDICI:
+
+```yaml
+oai_extract_options:
+  source_key: sedici_revistas
+  set_id: com_10915_51
 ```
 
 ## Prueba acotada
@@ -313,8 +332,8 @@ su propia secuencia de tokens.
 
 Los notebooks de `notebooks/sources/oai/` permiten ejecutar las funciones por
 separado, inspeccionar sus resultados y ensayar cambios antes de trasladarlos
-a `nodes.py`. No escriben en PostgreSQL y se versionan sin outputs ni
-contadores de ejecución.
+a `nodes.py`. No escriben en PostgreSQL. Las notebooks ejecutables conservan
+outputs acotados y contadores de ejecución como evidencia de la validación.
 
 Extracción:
 
@@ -333,6 +352,6 @@ Perfilamiento:
 
 Cada definición ocupa una celda propia y debe coincidir con su implementación
 en `nodes.py`. El flujo de trabajo es experimentar en el notebook, trasladar
-el cambio validado a `nodes.py`, actualizar sus tests y finalmente dejar la
-celda limpia y alineada. Los tests fallan si una función diverge o si se
-versionan outputs o contadores de ejecución.
+el cambio validado a `nodes.py`, actualizar sus tests y dejar el código
+alineado. Los tests fallan si una función diverge, si la evidencia contiene
+errores o si la notebook supera el límite de tamaño acordado.
