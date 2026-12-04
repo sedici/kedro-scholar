@@ -1,106 +1,65 @@
-# kedro-cic
+# kedro-scholar
 
-Pipelines and notebooks to ingest, integrate, and curate scientometric/bibliometric data from open scholarly sources (Kedro 1.1.1).
+English | [Español](LEEME.md)
 
-## Context
-This repository implements (as part of the thesis work) a data integration architecture for institutional *Open Science* analytics and decision support. From a modeling perspective, it combines:
-- **Integration** using **Data Vault 2.0** (normalization, lineage/traceability, and historization).
-- **Presentation/consumption** using a **dimensional model** (star-schema data marts).
+Kedro pipelines for extracting scholarly and academic data, preserving raw
+artifacts, and loading relational data for downstream transformation.
 
-Layer-wise, the typical flow is: extraction/landing (raw/`ldg_`) → integration (DV/`dv_`) → exposure (DM/`dm_`).
+## Responsibility
 
-## Quick requirements
-- Python 3.10+ and `pip`.
-- Install dependencies: `pip install -r requirements.txt`
-- Sensitive configuration in `conf/local/` (not versioned): tokens, credentials, DSNs, and source-specific filters.
+`kedro-scholar` connects to source systems, processes raw files, and loads
+relations into PostgreSQL with their extraction and load context.
 
-## Running
-- By default, the project runs in `dev` mode (useful to iterate faster and avoid large loads). To change it for a single run, override the corresponding `...env` parameter via `--params`.
-- Run the full project: `kedro run`
-- Run a specific pipeline (e.g., OAI load): `kedro run --pipeline oai_load`
-- Force `dev` for a single run: `kedro run --params oai_load_options.env=dev`
-- Force a complete OAI load: `kedro run --pipeline oai_load --params oai_load_options.env=full`
+Analytical transformation and modeling are handled by [`dbt-scholar`](https://github.com/sedici/dbt-scholar).
+Credentials, data dumps, and generated artifacts are not part of this repository.
 
-## Available pipelines
+## Requirements
 
-Los desarrollos nuevos siguen la convención:
+- Python 3.10 or later.
+- Access to the source and destination systems required by the selected
+  pipeline.
 
-```text
-<fuente>_<entidad>_<acción>
+Create a virtual environment and install the dependencies:
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
 ```
 
-La fuente se escribe como una unidad, sin puntos ni guiones bajos internos. Por
-ejemplo, `voc.sedici` se representa como `vocsedici` y `scholar.google` como
-`googlescholar`. La entidad puede omitirse cuando el pipeline procesa la fuente
-completa; la acción suele ser `extract` o `load`.
+Sensitive or environment-specific configuration belongs in `conf/local/`,
+which is not versioned. Shared, non-sensitive configuration lives in
+`conf/base/`.
 
-El directorio `src/kedro_cic/pipelines/` permite reconocer las implementaciones
-con un `ls`. Los nombres ejecutables se definen en
-`src/kedro_cic/pipeline_registry.py` y pueden consultarse con:
+## Run a pipeline
+
+List the registered pipelines:
 
 ```bash
 kedro registry list
 ```
 
-Los pipelines históricos que usan `<acción>_<fuente>` se mantienen por
-compatibilidad con la tesis y con ejecuciones existentes. No se deben borrar ni
-renombrar sin revisar primero sus referencias y consumidores.
-
-Examples:
-- Harvest OAI-PMH: `kedro run --pipeline oai_extract`
-- Load a Google Scholar profile: `kedro run --pipeline googlescholar_profile_load`
-- Load UNLP profiles found in manually downloaded search results: `kedro run --pipeline googlescholar_profile_search_load`
-
-## Visualization (Kedro-Viz)
-- Start Kedro-Viz: `kedro viz`
-
-## OAI-PMH por fuente
-
-El procedimiento completo de configuración, cosecha, reconciliación, controles
-y carga está en [docs/oai-harvest.md](docs/oai-harvest.md).
-
-El área raw conserva el último snapshot OAI descargado, independientemente de
-la institución:
-
-```text
-data/01_raw/oai/identifiers.parquet
-data/01_raw/oai/records.parquet
-```
-
-La configuración local define la procedencia que se incorpora a cada fila:
-
-```yaml
-# conf/local/parameters_oai_extract.yml
-oai_extract_options:
-  source_key: uca
-  base_url: https://repositorio.uca.edu.ar/oai
-  context: request
-  repository_identifier: repositorio.uca.edu.ar
-  institution_ror: https://ror.org/0422kzb24
-  metadata_prefix: oai_dc
-  dev_page_limit: 2
-  env: dev
-```
-
-La prueba acotada se ejecuta con el pipeline completo:
+Run one pipeline by name:
 
 ```bash
-kedro run --pipeline oai_extract
+kedro run --pipeline <pipeline_name>
 ```
 
-El modo `dev` limita la extracción a `dev_page_limit` páginas por ventana y la
-recuperación individual a `dev_identifier_limit` identificadores. La carga se
-realiza después, mediante `oai_load`, cuando el snapshot fue validado.
+Use `kedro viz` to inspect the pipeline graph and `kedro jupyter lab` to work
+with the project notebooks.
 
-## Perfiles de Google Scholar
+## Project structure
 
-La carga de perfiles descargados manualmente y sus publicaciones se documenta
-en [docs/googlescholar-profile.md](docs/googlescholar-profile.md).
+- `src/kedro_cic/pipelines/`: pipeline and node implementations.
+- `conf/`: catalog entries and shared parameters.
+- `notebooks/`: source exploration and node validation.
+- `docs/`: operational guides for specific sources and workflows.
+- `data/`: local artifacts excluded from version control.
 
-## Notebooks
-- Start an interactive environment: `kedro jupyter lab` (or `kedro jupyter notebook`).
+## Documentation
 
-## Pre-merge checklist
-- Ensure tokens/credentials live only in `conf/local/` (and that no secrets are hardcoded in `conf/base/`).
-- Run the key pipelines or notebooks you plan to use in `main`.
-- Check `git status` to confirm the changes are the expected ones before opening a PR/merging.
+- [OAI-PMH harvesting and loading](docs/oai-harvest.md)
+- [Google Scholar profile loading](docs/googlescholar-profile.md)
+- [DSpace 5 extraction pipeline](src/kedro_cic/pipelines/dspacedb5_extract)
+- [DSpace 5 loading pipeline](src/kedro_cic/pipelines/dspacedb5_load)
+- [Contribution guide](CONTRIBUTING.md)
